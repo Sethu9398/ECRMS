@@ -1,0 +1,38 @@
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import SQLAlchemyError
+from app.db.database import engine
+
+app = FastAPI(
+    title="ECRMS API",
+    description="Enterprise Change Request Management System",
+    version="1.0.0"
+)
+
+# Automatic Database Connection Check
+try:
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
+
+    print("SQL Server connected successfully!")
+    print("ECRMS Database is ready.")
+
+except SQLAlchemyError as e:
+    print("SQL Server connection failed!")
+    print(f"Error: {e}")
+
+    raise RuntimeError(
+        "ECRMS Backend cannot start without database connection."
+    ) from e
+
+
+@app.get("/")
+def root():
+    return {
+        "message": "Welcome to ECRMS Backend",
+        "status": "Running"
+    }
+
+
+
