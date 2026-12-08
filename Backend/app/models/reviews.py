@@ -26,16 +26,17 @@ class Review(Base):
     )
 
     change_request_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=False
+)
+
 
     reviewer_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+)
 
     type = Column(
         String(50),

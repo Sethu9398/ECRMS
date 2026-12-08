@@ -25,22 +25,22 @@ class Attachment(Base):
     )
 
     change_request_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=False
+)
 
     change_request_version_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_request_versions.id"),
-        nullable=True
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_request_versions.id"),
+    nullable=True
+)
 
     uploader_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+)
 
     original_name = Column(
         String(255),

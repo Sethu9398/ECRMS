@@ -93,29 +93,28 @@ class ChangeRequest(Base):
     )
 
     project_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("projects.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("projects.id"),
+    nullable=False
+)
 
     owner_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+   )
 
     reviewer_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=True
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=True
+   )
 
     cloned_from_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=True
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=True
     )
-
     created_at = Column(
         DateTime,
         default=datetime.utcnow,

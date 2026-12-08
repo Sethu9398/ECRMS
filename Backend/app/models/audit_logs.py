@@ -25,10 +25,10 @@ class AuditLog(Base):
     )
 
     actor_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+)
 
     action = Column(
         String(100),
@@ -40,20 +40,14 @@ class AuditLog(Base):
         nullable=False
     )
 
-    entity_id = Column(
-        Uuid(as_uuid=True),
-        nullable=False
-    )
+    entity_id = Column(Uuid(as_uuid=True), nullable=False)
 
     details = Column(
         JSON,
         nullable=True
     )
 
-    request_id = Column(
-        Uuid(as_uuid=True),
-        nullable=True
-    )
+    request_id = Column(Uuid(as_uuid=True), nullable=True)
 
     ip_address = Column(
         String(45),

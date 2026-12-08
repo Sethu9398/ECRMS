@@ -4,7 +4,21 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
-from app.db.database import Base
+from app.db.database import Base, engine
+
+from app.models.roles import Role
+from app.models.users import User
+from app.models.user_roles import UserRole
+from app.models.projects import Project
+from app.models.project_members import ProjectMember
+from app.models.change_requests import ChangeRequest
+from app.models.change_request_versions import ChangeRequestVersion
+from app.models.attachments import Attachment
+from app.models.reviews import Review
+from app.models.approvals import Approval
+from app.models.deployments import Deployment
+from app.models.deployment_logs import DeploymentLog
+from app.models.audit_logs import AuditLog
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -51,27 +65,18 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
-
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-
-    """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+def run_migrations_online():
+    connectable = engine
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True
         )
 
         with context.begin_transaction():
             context.run_migrations()
-
 
 if context.is_offline_mode():
     run_migrations_offline()

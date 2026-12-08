@@ -6,7 +6,6 @@ from sqlalchemy import Column, Uuid, String, Boolean, DateTime, ForeignKey
 
 from app.db.database import Base
 
-
 class Project(Base):
 
     __tablename__ = "projects"
@@ -29,27 +28,27 @@ class Project(Base):
     )
 
     created_by = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
     )
 
     reviewer_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=True
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=True
     )
 
     approver_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=True
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=True
     )
 
     release_manager_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=True
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=True
     )
 
     created_at = Column(

@@ -18,21 +18,21 @@ class ProjectMember(Base):
     )
 
     project_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("projects.id"),
-        nullable=False
+    Uuid(as_uuid=True),
+    ForeignKey("projects.id"),
+    nullable=False
     )
 
     user_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+   )
 
     assigned_by = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
     )
 
     created_at = Column(
