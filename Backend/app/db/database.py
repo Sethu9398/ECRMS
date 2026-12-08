@@ -1,13 +1,16 @@
 
 import os
-
+from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-# Load .env file
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+ENV_FILE = BASE_DIR / ".env"
+
+load_dotenv(dotenv_path=ENV_FILE)
 
 # Database configuration
 DATABASE_URL = URL.create(
