@@ -26,17 +26,16 @@ class Approval(Base):
     )
 
     change_request_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=False
+)
 
     approver_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
-
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+)
     approval_round = Column(
         Integer,
         nullable=False

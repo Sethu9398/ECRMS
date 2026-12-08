@@ -26,23 +26,23 @@ class Deployment(Base):
     )
 
     change_request_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=False
+)
 
     project_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("projects.id"),
-        nullable=False
-    )
-
+    Uuid(as_uuid=True),
+    ForeignKey("projects.id"),
+    nullable=False
+)
+    
     deployer_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
-    )
-
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
+)
+    
     environment = Column(
         String(100),
         nullable=False

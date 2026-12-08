@@ -18,10 +18,10 @@ class ChangeRequestVersion(Base):
     )
 
     change_request_id = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("change_requests.id"),
-        nullable=False
-    )
+    Uuid(as_uuid=True),
+    ForeignKey("change_requests.id"),
+    nullable=False
+)
 
     version_number = Column(
         Integer,
@@ -29,9 +29,9 @@ class ChangeRequestVersion(Base):
     )
 
     changed_by = Column(
-        Uuid(as_uuid=True),
-        ForeignKey("users.id"),
-        nullable=False
+    Uuid(as_uuid=True),
+    ForeignKey("users.id"),
+    nullable=False
     )
 
     change_reason = Column(
