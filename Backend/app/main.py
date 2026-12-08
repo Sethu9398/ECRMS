@@ -4,6 +4,8 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from app.db.database import engine
 from app.routers.health import router as health_router
+from app.routers.roles import router as roles_router
+from app.routers.auth import router as auth_router
 
 app = FastAPI(
     title="ECRMS API",
@@ -12,6 +14,8 @@ app = FastAPI(
 )
 
 app.include_router(health_router)
+app.include_router(roles_router)
+app.include_router(auth_router)
 
 # Automatic Database Connection Check
 try:

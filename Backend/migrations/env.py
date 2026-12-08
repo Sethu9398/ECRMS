@@ -19,6 +19,7 @@ from app.models.approvals import Approval
 from app.models.deployments import Deployment
 from app.models.deployment_logs import DeploymentLog
 from app.models.audit_logs import AuditLog
+from app.models.user_sessions import UserSession
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
