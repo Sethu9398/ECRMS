@@ -3,12 +3,15 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from app.db.database import engine
+from app.routers.health import router as health_router
 
 app = FastAPI(
     title="ECRMS API",
     description="Enterprise Change Request Management System",
     version="1.0.0"
 )
+
+app.include_router(health_router)
 
 # Automatic Database Connection Check
 try:
