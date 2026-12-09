@@ -1,0 +1,111 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.models.projects import Project
+from app.models.project_members import ProjectMember
+from app.models.users import User
+from app.models.roles import Role
+from app.models.user_roles import UserRole
+from app.schemas.projects import ProjectCreate
+from app.core.permissions import require_roles
+
+router = APIRouter(prefix="/projects", tags=["Projects"])
+
+
+def validate_user_role(db: Session, user_id, required_role: str):
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.is_active == True
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=400,
+            detail=f"User {user_id} not found or inactive"
+        )
+
+    role_exists = (
+        db.query(UserRole)
+        .join(Role, UserRole.role_id == Role.id)
+        .filter(
+            UserRole.user_id == user_id,
+            Role.code == required_role
+        )
+        .first()
+    )
+
+    if not role_exists:
+        raise HTTPException(
+            status_code=400,
+            detail=f"User {user_id} does not have {required_role} role"
+        )
+
+
+@router.post("/", status_code=status.HTTP_201_CREATED)
+def create_project(
+    payload: ProjectCreate,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    # Validate Reviewer
+    validate_user_role(db, payload.reviewer_id, "REVIEWER")
+
+    # Validate Approver
+    validate_user_role(db, payload.approver_id, "APPROVER")
+
+    # Validate Release Manager
+    validate_user_role(db, payload.release_manager_id, "RELEASE_MANAGER")
+
+    # Validate Developers
+    developer_ids = set(payload.developer_ids)
+
+    if len(developer_ids) != len(payload.developer_ids):
+        raise HTTPException(
+            status_code=400,
+            detail="Duplicate Developer IDs are not allowed"
+        )
+
+    for developer_id in developer_ids:
+        validate_user_role(db, developer_id, "DEVELOPER")
+
+    try:
+        project = Project(
+            name=payload.name,
+            created_by=current_user.id,
+            reviewer_id=payload.reviewer_id,
+            approver_id=payload.approver_id,
+            release_manager_id=payload.release_manager_id
+        )
+
+        db.add(project)
+        db.flush()
+
+        for developer_id in developer_ids:
+            member = ProjectMember(
+                project_id=project.id,
+                user_id=developer_id,
+                assigned_by=current_user.id
+            )
+            db.add(member)
+
+        db.commit()
+        db.refresh(project)
+
+        return {
+            "message": "Project created and team assigned successfully",
+            "project_id": str(project.id),
+            "name": project.name,
+            "developer_ids": [
+                str(developer_id) for developer_id in developer_ids
+            ],
+            "reviewer_id": str(project.reviewer_id),
+            "approver_id": str(project.approver_id),
+            "release_manager_id": str(project.release_manager_id),
+            "created_by": str(project.created_by),
+            "is_active": project.is_active
+        }
+
+    except Exception:
+        db.rollback()
+        raise

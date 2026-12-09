@@ -6,6 +6,9 @@ from app.db.database import engine
 from app.routers.health import router as health_router
 from app.routers.roles import router as roles_router
 from app.routers.auth import router as auth_router
+from app.routers.change_requests import router as change_requests_router
+from app.routers.projects import router as projects_router
+from app.routers.attachments import router as attachments_router
 
 app = FastAPI(
     title="ECRMS API",
@@ -16,6 +19,9 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(roles_router)
 app.include_router(auth_router)
+app.include_router(change_requests_router)
+app.include_router(projects_router)
+app.include_router(attachments_router)
 
 # Automatic Database Connection Check
 try:
