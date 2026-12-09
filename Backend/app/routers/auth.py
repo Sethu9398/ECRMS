@@ -6,7 +6,7 @@ from app.db.session import get_db
 from app.models.users import User
 from app.models.roles import Role
 from app.models.user_roles import UserRole
-from app.schemas.auth import UserLogin, UserRegister, UserResponse
+from app.schemas.auth import UserLogin, UserRegister, UserResponse,AdminUserCreate
 from app.core.security import REFRESH_TOKEN_EXPIRE_DAYS, hash_password
 from app.schemas.auth import TokenResponse, RefreshTokenRequest
 from app.core.dependencies import get_current_user
@@ -318,3 +318,74 @@ def admin_test(
         "user": current_user.name,
         "role": "ADMIN"
     }
+
+
+@router.post(
+    "/admin/create-user",
+    status_code=status.HTTP_201_CREATED
+)
+def admin_create_user(
+    payload: AdminUserCreate,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    # Check duplicate email
+    existing_user = db.query(User).filter(
+        User.email == str(payload.email).lower()
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered"
+        )
+
+    # Check selected role
+    role = db.query(Role).filter(
+        Role.id == payload.role_id
+    ).first()
+
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Selected role not found"
+        )
+
+    # Admin cannot create another Admin through this API
+    if role.code == "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role cannot be assigned through this API"
+        )
+
+    try:
+        new_user = User(
+            name=payload.name,
+            email=str(payload.email).lower(),
+            password_hash=hash_password(payload.password)
+        )
+
+        db.add(new_user)
+        db.flush()
+
+        user_role = UserRole(
+            user_id=new_user.id,
+            role_id=role.id
+        )
+
+        db.add(user_role)
+        db.commit()
+        db.refresh(new_user)
+
+        return {
+            "message": "User created successfully",
+            "id": str(new_user.id),
+            "name": new_user.name,
+            "email": new_user.email,
+            "role": role.code,
+            "is_active": new_user.is_active
+        }
+
+    except Exception:
+        db.rollback()
+        raise
