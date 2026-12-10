@@ -41,3 +41,7 @@ class ChangeRequestUpdate(BaseModel):
 
     security_review_required: bool = False
     required_approvals: int = Field(..., ge=1)
+
+class ApprovalCreate(BaseModel):
+    decision: str = Field(..., min_length=1, max_length=50)
+    comment: str | None = None

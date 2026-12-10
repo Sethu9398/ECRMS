@@ -9,12 +9,13 @@ from app.db.session import get_db
 from app.models.change_requests import ChangeRequest
 from app.models.projects import Project
 from app.models.users import User
-from app.schemas.change_requests import ChangeRequestCreate,ChangeRequestUpdate
+from app.schemas.change_requests import ChangeRequestCreate,ChangeRequestUpdate,ReviewCreate,ApprovalCreate
 from app.core.permissions import require_roles
 from app.models.project_members import ProjectMember
 from app.models.reviews import Review
 from app.schemas.change_requests import ReviewCreate
 from app.models.change_request_versions import ChangeRequestVersion
+from app.models.approvals import Approval
 
 
 router = APIRouter(
@@ -496,3 +497,188 @@ def get_change_request_versions(
         ]
     }
 
+
+@router.get("/approval/pending")
+def get_pending_approval_requests(
+    current_user: User = Depends(require_roles("APPROVER")),
+    db: Session = Depends(get_db)
+):
+    # Find projects assigned to this approver
+    projects = db.query(Project).filter(
+        Project.approver_id == current_user.id,
+        Project.is_active == True
+    ).all()
+
+    project_ids = [project.id for project in projects]
+
+    if not project_ids:
+        return {
+            "total": 0,
+            "change_requests": []
+        }
+
+    # Get reviewer-approved Change Requests
+    change_requests = db.query(ChangeRequest).filter(
+        ChangeRequest.project_id.in_(project_ids),
+        ChangeRequest.status == "REVIEW_APPROVED"
+    ).order_by(
+        ChangeRequest.requested_date.asc()
+    ).all()
+
+    return {
+        "total": len(change_requests),
+        "change_requests": [
+            {
+                "id": str(cr.id),
+                "title": cr.title,
+                "description": cr.description,
+                "change_type": cr.change_type,
+                "environment": cr.environment,
+                "risk_level": cr.risk_level,
+                "version": cr.version,
+                "required_approvals": cr.required_approvals,
+                "project_id": str(cr.project_id),
+                "owner_id": str(cr.owner_id),
+                "status": cr.status
+            }
+            for cr in change_requests
+        ]
+    }
+
+
+@router.post("/{change_request_id}/approve")
+def submit_approval(
+    change_request_id: UUID,
+    payload: ApprovalCreate,
+    current_user: User = Depends(require_roles("APPROVER")),
+    db: Session = Depends(get_db)
+):
+    # Find Change Request
+    change_request = db.query(ChangeRequest).filter(
+        ChangeRequest.id == change_request_id
+    ).first()
+
+    if not change_request:
+        raise HTTPException(
+            status_code=404,
+            detail="Change Request not found"
+        )
+
+    # Verify approver assignment
+    project = db.query(Project).filter(
+        Project.id == change_request.project_id,
+        Project.approver_id == current_user.id,
+        Project.is_active == True
+    ).first()
+
+    if not project:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not assigned as approver for this project"
+        )
+
+    # Only reviewer-approved requests can be approved
+    if change_request.status != "REVIEW_APPROVED":
+        raise HTTPException(
+            status_code=400,
+            detail="Only REVIEW_APPROVED Change Requests can be approved"
+        )
+
+    # Validate decision
+    if payload.decision not in ["APPROVED", "REJECTED"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Decision must be APPROVED or REJECTED"
+        )
+
+    # Rejection reason is mandatory
+    if payload.decision == "REJECTED":
+        if not payload.comment or not payload.comment.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Rejection reason is required"
+            )
+
+    # Find approval round
+    previous_approvals = db.query(Approval).filter(
+        Approval.change_request_id == change_request.id
+    ).count()
+
+    approval = Approval(
+        change_request_id=change_request.id,
+        approver_id=current_user.id,
+        approval_round=previous_approvals + 1,
+        decision=payload.decision,
+        comment=payload.comment
+    )
+
+    db.add(approval)
+
+    # Update Change Request status
+    if payload.decision == "APPROVED":
+        change_request.status = "APPROVED"
+    else:
+        change_request.status = "APPROVAL_REJECTED"
+
+    db.commit()
+    db.refresh(approval)
+
+    return {
+        "message": "Approval submitted successfully",
+        "approval_id": str(approval.id),
+        "change_request_id": str(change_request.id),
+        "decision": approval.decision,
+        "approval_round": approval.approval_round,
+        "status": change_request.status,
+        "approver_id": str(approval.approver_id)
+    }
+
+
+@router.get("/{change_request_id}/approvals")
+def get_approval_history(
+    change_request_id: UUID,
+    current_user: User = Depends(require_roles("APPROVER")),
+    db: Session = Depends(get_db)
+):
+    change_request = db.query(ChangeRequest).filter(
+        ChangeRequest.id == change_request_id
+    ).first()
+
+    if not change_request:
+        raise HTTPException(
+            status_code=404,
+            detail="Change Request not found"
+        )
+
+    project = db.query(Project).filter(
+        Project.id == change_request.project_id,
+        Project.approver_id == current_user.id
+    ).first()
+
+    if not project:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not assigned as approver for this project"
+        )
+
+    approvals = db.query(Approval).filter(
+        Approval.change_request_id == change_request_id
+    ).order_by(Approval.approval_round.asc()).all()
+
+    return {
+        "change_request_id": str(change_request.id),
+        "title": change_request.title,
+        "status": change_request.status,
+        "total_approvals": len(approvals),
+        "approvals": [
+            {
+                "approval_id": str(a.id),
+                "approver_id": str(a.approver_id),
+                "approval_round": a.approval_round,
+                "decision": a.decision,
+                "comment": a.comment,
+                "created_at": a.created_at
+            }
+            for a in approvals
+        ]
+    }
