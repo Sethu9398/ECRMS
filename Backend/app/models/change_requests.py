@@ -2,6 +2,7 @@
 import uuid
 from datetime import datetime
 
+
 from sqlalchemy import (
     Column,
     Uuid,
@@ -14,7 +15,6 @@ from sqlalchemy import (
 )
 
 from app.db.database import Base
-
 
 class ChangeRequest(Base):
 

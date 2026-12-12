@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from uuid import UUID
 
 from app.db.session import get_db
 from app.models.projects import Project
@@ -109,3 +110,33 @@ def create_project(
     except Exception:
         db.rollback()
         raise
+
+
+@router.patch("/{project_id}/status")
+def update_project_status(
+    project_id: UUID,
+    is_active: bool,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    project = db.query(Project).filter(
+        Project.id == project_id
+    ).first()
+
+    if not project:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    project.is_active = is_active
+
+    db.commit()
+    db.refresh(project)
+
+    return {
+        "message": "Project status updated successfully",
+        "project_id": str(project.id),
+        "name": project.name,
+        "is_active": project.is_active
+    }
