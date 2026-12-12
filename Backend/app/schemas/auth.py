@@ -45,3 +45,15 @@ class AdminUserCreate(BaseModel):
 
 class UserStatusUpdate(BaseModel):
     is_active: bool
+
+
+class UserRoleUpdate(BaseModel):
+    role_ids: list[UUID] = Field(..., min_length=1)
+
+
+class UserRoleModify(BaseModel):
+    add_role_ids: list[UUID] = Field(default_factory=list)
+    remove_role_ids: list[UUID] = Field(default_factory=list)
+
+class AdminUserListResponse(UserResponse):
+    roles: list[str] = []

@@ -14,6 +14,9 @@ from app.schemas.auth import (
     UserResponse,
     AdminUserCreate,
     UserStatusUpdate,
+    UserRoleUpdate,
+    UserRoleModify,
+    AdminUserListResponse,
 )
 from app.core.security import REFRESH_TOKEN_EXPIRE_DAYS, hash_password
 from app.schemas.auth import TokenResponse, RefreshTokenRequest
@@ -97,7 +100,6 @@ def login_user(payload: UserLogin, response: Response, db: Session = Depends(get
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    access_token = create_access_token(str(user.id))
     refresh_token = create_refresh_token(str(user.id))
 
     # Create session record
@@ -107,8 +109,20 @@ def login_user(payload: UserLogin, response: Response, db: Session = Depends(get
         expires_at=datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
     )
 
+    # Create session record
+    new_session = UserSession(
+        user_id=user.id,
+        refresh_token_hash=hash_refresh_token(refresh_token),
+        expires_at=datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+    )
     try:
         db.add(new_session)
+
+        db.flush()
+
+        # Create access token with session ID
+        access_token = create_access_token(str(user.id), str(new_session.id))
+
         db.commit()
     except Exception:
         db.rollback()
@@ -189,7 +203,7 @@ def refresh_access_token(
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
     # Generate new access token
-    new_access_token = create_access_token(str(user.id))
+    new_access_token = create_access_token(str(user.id), str(user_session.id))
 
     response.set_cookie(
         key="access_token",
@@ -363,3 +377,234 @@ def update_user_status(
         "email": user.email,
         "is_active": user.is_active,
     }
+
+
+@router.get("/admin/users", response_model=list[AdminUserListResponse])
+def get_all_users(
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    users = db.query(User).order_by(User.created_at.desc()).all()
+
+    response = []
+
+    for user in users:
+        user_roles = (
+            db.query(Role)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .filter(UserRole.user_id == user.id)
+            .all()
+        )
+
+        response.append(
+            AdminUserListResponse(
+                id=user.id,
+                name=user.name,
+                email=user.email,
+                profile_image=user.profile_image,
+                is_active=user.is_active,
+                roles=[role.code for role in user_roles],
+            )
+        )
+
+    return response
+
+
+@router.get("/admin/users/{user_id}/roles")
+def get_user_roles(
+    user_id: UUID,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_roles = (
+        db.query(Role)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .filter(UserRole.user_id == user_id)
+        .all()
+    )
+
+    return {
+        "user_id": str(user.id),
+        "name": user.name,
+        "email": user.email,
+        "roles": [
+            {
+                "role_id": str(role.id),
+                "code": role.code,
+                "name": role.name,
+            }
+            for role in user_roles
+        ],
+    }
+
+
+@router.post("/admin/users/{user_id}/roles/add")
+def add_user_roles(
+    user_id: UUID,
+    payload: UserRoleModify,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not payload.add_role_ids:
+        raise HTTPException(status_code=400, detail="No roles provided to add")
+
+    if len(payload.add_role_ids) != len(set(payload.add_role_ids)):
+        raise HTTPException(status_code=400, detail="Duplicate role IDs provided")
+
+    roles = db.query(Role).filter(Role.id.in_(payload.add_role_ids)).all()
+
+    if len(roles) != len(payload.add_role_ids):
+        raise HTTPException(status_code=404, detail="One or more roles not found")
+
+    if any(role.code == "ADMIN" for role in roles):
+        raise HTTPException(
+            status_code=403,
+            detail="Admin role cannot be assigned through this API",
+        )
+
+    existing_role_ids = {
+        row.role_id
+        for row in db.query(UserRole).filter(UserRole.user_id == user_id).all()
+    }
+
+    for role in roles:
+        if role.id not in existing_role_ids:
+            db.add(UserRole(user_id=user_id, role_id=role.id))
+
+    revoke_user_sessions(db, user.id)
+    db.commit()
+
+    return {
+        "message": "User roles added successfully",
+        "user_id": str(user.id),
+        "added_roles": [role.code for role in roles],
+    }
+
+
+@router.post("/admin/users/{user_id}/roles/remove")
+def remove_user_roles(
+    user_id: UUID,
+    payload: UserRoleModify,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not payload.remove_role_ids:
+        raise HTTPException(status_code=400, detail="No roles provided to remove")
+
+    if len(payload.remove_role_ids) != len(set(payload.remove_role_ids)):
+        raise HTTPException(status_code=400, detail="Duplicate role IDs provided")
+
+    roles = db.query(Role).filter(Role.id.in_(payload.remove_role_ids)).all()
+
+    if len(roles) != len(payload.remove_role_ids):
+        raise HTTPException(status_code=404, detail="One or more roles not found")
+
+    if any(role.code == "ADMIN" for role in roles):
+        raise HTTPException(
+            status_code=403,
+            detail="Admin role cannot be removed through this API",
+        )
+
+    existing_assignments = db.query(UserRole).filter(UserRole.user_id == user_id).all()
+
+    existing_role_ids = {row.role_id for row in existing_assignments}
+
+    roles_to_remove = [role for role in roles if role.id in existing_role_ids]
+
+    if len(existing_assignments) - len(roles_to_remove) < 1:
+        raise HTTPException(
+            status_code=400,
+            detail="User must have at least one role",
+        )
+
+    for role in roles_to_remove:
+        db.query(UserRole).filter(
+            UserRole.user_id == user_id,
+            UserRole.role_id == role.id,
+        ).delete(synchronize_session=False)
+
+    revoke_user_sessions(db, user.id)
+
+    db.commit()
+
+    return {
+        "message": "User roles removed successfully",
+        "user_id": str(user.id),
+        "removed_roles": [role.code for role in roles_to_remove],
+    }
+
+
+@router.put("/admin/users/{user_id}/roles")
+def replace_user_roles(
+    user_id: UUID,
+    payload: UserRoleUpdate,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if len(payload.role_ids) != len(set(payload.role_ids)):
+        raise HTTPException(status_code=400, detail="Duplicate role IDs provided")
+
+    roles = db.query(Role).filter(Role.id.in_(payload.role_ids)).all()
+
+    if len(roles) != len(payload.role_ids):
+        raise HTTPException(status_code=404, detail="One or more roles not found")
+
+    if any(role.code == "ADMIN" for role in roles):
+        raise HTTPException(
+            status_code=403,
+            detail="Admin role cannot be assigned through this API",
+        )
+
+    try:
+        db.query(UserRole).filter(UserRole.user_id == user_id).delete(
+            synchronize_session=False
+        )
+
+        for role in roles:
+            db.add(UserRole(user_id=user_id, role_id=role.id))
+
+        revoke_user_sessions(db, user.id)
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "message": "User roles replaced successfully",
+        "user_id": str(user.id),
+        "roles": [role.code for role in roles],
+    }
+
+
+def revoke_user_sessions(db: Session, user_id: UUID):
+    sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user_id, UserSession.is_revoked == False)
+        .all()
+    )
+
+    for session in sessions:
+        session.is_revoked = True
+        session.revoked_at = datetime.utcnow()
