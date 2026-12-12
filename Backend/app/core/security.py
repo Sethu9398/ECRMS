@@ -34,11 +34,12 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(
     os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
 )
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, session_id: str) -> str:
     now = datetime.now(timezone.utc)
 
     payload = {
         "sub": user_id,
+        "sid": session_id,
         "type": "access",
         "iat": now,
         "exp": now + timedelta(

@@ -24,3 +24,13 @@ class ProjectDetailsResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ProjectUpdate(BaseModel):
+    name: str = Field(..., min_length=3, max_length=200)
+
+    developer_ids: list[UUID] = Field(..., min_length=1)
+
+    reviewer_id: UUID
+    approver_id: UUID
+    release_manager_id: UUID

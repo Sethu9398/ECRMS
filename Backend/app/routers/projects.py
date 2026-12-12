@@ -8,7 +8,11 @@ from app.models.project_members import ProjectMember
 from app.models.users import User
 from app.models.roles import Role
 from app.models.user_roles import UserRole
-from app.schemas.projects import ProjectCreate
+from app.schemas.projects import (
+    ProjectCreate,
+    ProjectDetailsResponse,
+    ProjectUpdate
+)
 from app.core.permissions import require_roles
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
@@ -140,3 +144,144 @@ def update_project_status(
         "name": project.name,
         "is_active": project.is_active
     }
+
+
+@router.get("/all", response_model=list[ProjectDetailsResponse])
+def get_all_projects(
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    projects = db.query(Project).order_by(
+        Project.created_at.desc()
+    ).all()
+
+    result = []
+
+    for project in projects:
+        developer_ids = db.query(ProjectMember.user_id).filter(
+            ProjectMember.project_id == project.id
+        ).all()
+
+        result.append(
+            ProjectDetailsResponse(
+                id=project.id,
+                name=project.name,
+                is_active=project.is_active,
+                reviewer_id=project.reviewer_id,
+                approver_id=project.approver_id,
+                release_manager_id=project.release_manager_id,
+                developer_ids=[row[0] for row in developer_ids]
+            )
+        )
+
+    return result
+
+
+@router.get("/{project_id}", response_model=ProjectDetailsResponse)
+def get_project_details(
+    project_id: UUID,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    project = db.query(Project).filter(
+        Project.id == project_id
+    ).first()
+
+    if not project:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    developer_ids = db.query(ProjectMember.user_id).filter(
+        ProjectMember.project_id == project.id
+    ).all()
+
+    return ProjectDetailsResponse(
+        id=project.id,
+        name=project.name,
+        is_active=project.is_active,
+        reviewer_id=project.reviewer_id,
+        approver_id=project.approver_id,
+        release_manager_id=project.release_manager_id,
+        developer_ids=[row[0] for row in developer_ids]
+    )
+
+@router.put("/{project_id}")
+def update_project(
+    project_id: UUID,
+    payload: ProjectUpdate,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    project = db.query(Project).filter(
+        Project.id == project_id
+    ).first()
+
+    if not project:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    # Validate Reviewer
+    validate_user_role(db, payload.reviewer_id, "REVIEWER")
+
+    # Validate Approver
+    validate_user_role(db, payload.approver_id, "APPROVER")
+
+    # Validate Release Manager
+    validate_user_role(db, payload.release_manager_id, "RELEASE_MANAGER")
+
+    # Validate Developers
+    developer_ids = set(payload.developer_ids)
+
+    if len(developer_ids) != len(payload.developer_ids):
+        raise HTTPException(
+            status_code=400,
+            detail="Duplicate Developer IDs are not allowed"
+        )
+
+    for developer_id in developer_ids:
+        validate_user_role(db, developer_id, "DEVELOPER")
+
+    try:
+        project.name = payload.name
+        project.reviewer_id = payload.reviewer_id
+        project.approver_id = payload.approver_id
+        project.release_manager_id = payload.release_manager_id
+
+        # Remove old developer assignments
+        db.query(ProjectMember).filter(
+            ProjectMember.project_id == project.id
+        ).delete(synchronize_session=False)
+
+        # Add updated developer assignments
+        for developer_id in developer_ids:
+            member = ProjectMember(
+                project_id=project.id,
+                user_id=developer_id,
+                assigned_by=current_user.id
+            )
+            db.add(member)
+
+        db.commit()
+        db.refresh(project)
+
+        return {
+            "message": "Project updated successfully",
+            "project_id": str(project.id),
+            "name": project.name,
+            "reviewer_id": str(project.reviewer_id),
+            "approver_id": str(project.approver_id),
+            "release_manager_id": str(project.release_manager_id),
+            "developer_ids": [
+                str(developer_id) for developer_id in developer_ids
+            ],
+            "is_active": project.is_active
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
