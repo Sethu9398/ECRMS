@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Response, Request
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 from app.models.user_sessions import UserSession
@@ -29,6 +29,10 @@ from app.core.security import (
     hash_refresh_token,
 )
 from app.core.permissions import require_roles
+from app.services.profile_image import (
+    upload_profile_image,
+    delete_profile_image,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -266,6 +270,50 @@ def get_logged_in_user(current_user: User = Depends(get_current_user)):
         "is_active": current_user.is_active,
     }
 
+@router.put("/profile-image")
+async def update_profile_image(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    result = await upload_profile_image(
+        file,
+        str(current_user.id)
+    )
+
+    current_user.profile_image = result["secure_url"]
+
+    db.commit()
+    db.refresh(current_user)
+
+    return {
+        "message": "Profile image updated successfully",
+        "profile_image": current_user.profile_image
+    }
+
+
+@router.delete("/profile-image")
+def remove_profile_image(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if not current_user.profile_image:
+        raise HTTPException(
+            status_code=404,
+            detail="Profile image not found"
+        )
+
+    public_id = str(current_user.id)
+
+    delete_profile_image(public_id)
+
+    current_user.profile_image = None
+
+    db.commit()
+
+    return {
+        "message": "Profile image deleted successfully"
+    }
 
 @router.get("/admin-test")
 def admin_test(current_user: User = Depends(require_roles("ADMIN"))):
