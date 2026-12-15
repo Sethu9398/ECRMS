@@ -1,0 +1,197 @@
+
+/* Main Page */
+
+.register-page {
+  min-height: 100vh;
+  background-color: #111111;
+  color: #ffffff;
+}
+
+/* Left Side */
+
+.register-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #151515;
+  padding: 45px 60px;
+}
+
+.register-form-wrapper {
+  width: 100%;
+  max-width: 430px;
+}
+
+/* Registration Heading */
+
+.register-heading {
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.register-subtitle {
+  color: #999999;
+  font-size: 14px;
+}
+
+/* Form Labels */
+
+.register-left .form-label {
+  color: #dddddd;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Form Inputs */
+
+.register-input {
+  min-height: 48px;
+  background-color: #222222;
+  color: #ffffff;
+  border: 1px solid #3a3a3a;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.register-input::placeholder {
+  color: #777777;
+}
+
+.register-input:focus {
+  background-color: #222222;
+  color: #ffffff;
+  border-color: #ff3b16;
+  box-shadow: 0 0 0 0.2rem rgba(255, 59, 22, 0.12);
+}
+
+/* Password Toggle */
+
+.password-toggle {
+  background-color: #292929;
+  color: #cccccc;
+  border: 1px solid #3a3a3a;
+  font-size: 13px;
+}
+
+.password-toggle:hover {
+  background-color: #383838;
+  color: #ffffff;
+  border-color: #ff3b16;
+}
+
+/* Register Button */
+
+.register-btn {
+  min-height: 48px;
+  background-color: #ff3b16;
+  border: 1px solid #ff3b16;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 7px;
+  transition: 0.3s ease;
+}
+
+.register-btn:hover {
+  background-color: #df2d0d;
+  border-color: #df2d0d;
+  color: #ffffff;
+}
+
+/* Login */
+
+.register-login {
+  color: #999999;
+  font-size: 14px;
+}
+
+.register-login a {
+  color: #ff4b2b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.register-login a:hover {
+  color: #ff765c;
+}
+
+/* Footer */
+
+.register-footer {
+  color: #666666;
+  font-size: 12px;
+}
+
+/* Right Side */
+
+.register-right {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #080808;
+  padding: 50px;
+}
+
+.register-brand-content {
+  width: 100%;
+  max-width: 650px;
+  text-align: center;
+}
+
+/* Brand Logo */
+
+.register-brand-logo {
+  width: 100%;
+  max-width: 580px;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 35px;
+}
+
+/* Brand Heading */
+
+.brand-title {
+  color: #ffffff;
+  font-size: 27px;
+  font-weight: 700;
+  margin-bottom: 15px;
+}
+
+/* Brand Description */
+
+.brand-description {
+  color: #999999;
+  font-size: 15px;
+  line-height: 1.8;
+  max-width: 470px;
+  margin: 0 auto;
+}
+
+/* Responsive Design */
+
+@media (max-width: 991px) {
+
+  .register-left {
+    min-height: 100vh;
+    padding: 40px 25px;
+  }
+
+  .register-right {
+    display: none;
+  }
+
+}
+
+@media (max-width: 576px) {
+
+  .register-heading {
+    font-size: 27px;
+  }
+
+  .register-left {
+    padding: 30px 20px;
+  }
+
+}

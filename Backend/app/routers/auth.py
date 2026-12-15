@@ -656,3 +656,4 @@ def revoke_user_sessions(db: Session, user_id: UUID):
     for session in sessions:
         session.is_revoked = True
         session.revoked_at = datetime.utcnow()
+
