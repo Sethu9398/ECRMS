@@ -1,0 +1,166 @@
+
+.login-page {
+    min-height: 100vh;
+    background-color: #141414;
+    color: #ffffff;
+}
+
+.login-left {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 50px 7%;
+    background-color: #000000;
+}
+
+.login-form-wrapper {
+    width: 100%;
+    max-width: 540px;
+}
+
+.login-heading {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 12px;
+}
+
+.login-subtitle {
+    color: #a5a5a5;
+    font-size: 16px;
+    margin-bottom: 30px;
+}
+
+.login-form-wrapper .form-label {
+    color: #eeeeee;
+    font-weight: 600;
+}
+
+.login-input {
+    background-color: #222222;
+    border: 1px solid #3a3a3a;
+    color: #ffffff;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.login-input::placeholder {
+    color: #777777;
+}
+
+.login-input:focus {
+    background-color: #222222;
+    color: #ffffff;
+    border-color: #e65b32;
+    box-shadow: 0 0 0 0.2rem rgba(230, 91, 50, 0.15);
+}
+
+.login-input:disabled {
+    background-color: #292929;
+    color: #999999;
+}
+
+.login-password-toggle {
+    background-color: #292929;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+}
+
+.login-password-toggle:hover {
+    background-color: #3a3a3a;
+    color: #ffffff;
+}
+
+.login-btn {
+    background-color: #e65b32;
+    color: #ffffff;
+    padding: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    transition: 0.3s;
+}
+
+.login-btn:hover {
+    background-color: #cc4825;
+    color: #ffffff;
+}
+
+.login-btn:disabled {
+    background-color: #a84428;
+    color: #ffffff;
+}
+
+.login-register {
+    color: #aaaaaa;
+}
+
+.login-register a {
+    color: #e65b32;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.login-register a:hover {
+    text-decoration: underline;
+}
+
+.login-footer {
+    color: #777777;
+    font-size: 13px;
+}
+
+.login-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    background:black;
+}
+
+.login-brand-content {
+    max-width: 500px;
+    text-align: center;
+}
+
+.login-brand-logo {
+    width: 220px;
+    max-width: 100%;
+    height: auto;
+    margin-bottom: 35px;
+}
+
+.login-brand-title {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
+
+.login-brand-description {
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+/* Responsive Design */
+@media (max-width: 991px) {
+    .login-left {
+        min-height: 100vh;
+        padding: 40px 8%;
+    }
+
+    .login-right {
+        display: none;
+    }
+}
+
+@media (max-width: 576px) {
+    .login-heading {
+        font-size: 30px;
+    }
+
+    .login-left {
+        padding: 30px 6%;
+    }
+}
