@@ -1,12 +1,14 @@
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import "../styles/Login.css";
 import connectLogo from "../assets/logo.png";
+import { useAuth } from "../context/AuthContext";
 
 function Login() {
     const navigate = useNavigate();
+    const { checkAuth } = useAuth();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -17,17 +19,6 @@ function Login() {
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [success, setSuccess] = useState("");
-
-    // Redirect after successful login
-    useEffect(() => {
-        if (!success) return;
-
-        const timer = setTimeout(() => {
-            navigate("/");
-        }, 1200);
-
-        return () => clearTimeout(timer);
-    }, [success, navigate]);
 
     // Handle input changes
     const handleChange = (e) => {
@@ -86,9 +77,29 @@ function Login() {
                 password: formData.password,
             });
 
+
+            // Login API response
+            console.log("Login Response:", response.data);
+
+            // Fetch authenticated user details, including roles
+            const loggedInUser = await checkAuth();
+
+            if (!loggedInUser) {
+                setErrors({
+                    password: "Login succeeded, but session verification failed. Please try again.",
+                });
+                return;
+            }
+
+            // Display complete authenticated user response
+            console.log("Authenticated User:", loggedInUser);
+            console.log("User Roles:", loggedInUser.roles);
+
+            // Login successful
             setSuccess(response.data.message || "Login successful!");
 
-            console.log("Login Response:", response.data);
+            // Navigate to role-based dashboard
+            navigate("/", { replace: true });
 
         } catch (err) {
             console.error("Login Error:", err);

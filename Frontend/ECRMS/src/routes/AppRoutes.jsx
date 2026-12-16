@@ -1,35 +1,54 @@
 
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import Home from "../pages/Home";
+import { Routes, Route, Navigate } from "react-router-dom";
+
 import Register from "../pages/Register";
 import Login from "../pages/Login";
+
 import DashboardLayout from "../components/DashboardLayout";
+import ProtectedRoute from "../components/ProtectedRoute";
+import RoleBasedDashboard from "../components/RoleBasedDashboard";
+import { RoleProvider } from "../context/RoleContext";
 
 function AppRoutes() {
     return (
-        <BrowserRouter>
-            <Routes>
-               
-                <Route path="/register" element={<Register/>}/>
-                <Route path="/login" element={<Login/>} />
-                
-            {/* Common Dashboard Layout */}
-            <Route element={<DashboardLayout />}>
+        <Routes>
 
-                <Route path="/" element={<Home />} />
+            {/* Public Routes */}
+            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<Login />} />
 
-                {/* Add more pages here */}
-                {/* <Route path="/projects" element={<Projects />} /> */}
-                {/* <Route path="/change-requests" element={<ChangeRequests />} /> */}
-                {/* <Route path="/attachments" element={<Attachments />} /> */}
+            {/* Protected Routes */}
+            <Route element={<ProtectedRoute />}>
+                <Route
+                    element={
+                        <RoleProvider>
+                            <DashboardLayout />
+                        </RoleProvider>
+                    }
+                >
+                    <Route
+                        path="/"
+                        element={<RoleBasedDashboard />}
+                    />
 
+                    {/* Future protected pages */}
+                </Route>
             </Route>
 
-                <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-        </BrowserRouter>
+            {/* Unauthorized */}
+            <Route
+                path="/unauthorized"
+                element={<h2>Unauthorized Access</h2>}
+            />
+
+            {/* Default Route */}
+            <Route
+                path="*"
+                element={<Navigate to="/register" replace />}
+            />
+
+        </Routes>
     );
 }
 
 export default AppRoutes;
-
