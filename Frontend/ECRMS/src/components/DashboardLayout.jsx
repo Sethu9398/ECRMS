@@ -1,18 +1,26 @@
 
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useRole } from "../context/RoleContext";
 import connectLogo from "../assets/logo.png";
 import "../styles/DashboardLayout.css";
 
 function DashboardLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    // Get logged-in user information
-    const user = JSON.parse(localStorage.getItem("ecrms_user") || "null");
+    // Get logged-in user information from AuthContext
+    const { user } = useAuth();
 
     const userName = user?.name || "User";
-    const profileImage = user?.profile_image_url;
-
+    const profileImage = user?.profile_image;
+    const { activeRole } = useRole();
+    const userRoles = (user?.roles || []).map((role) =>
+        role.trim().toUpperCase().replace(/[\s-]+/g, "_")
+    );
+    const selectedRole = activeRole || (
+        userRoles.length === 1 ? userRoles[0] : null
+    );
     const initials = userName
         .split(" ")
         .filter(Boolean)
@@ -21,13 +29,49 @@ function DashboardLayout() {
         .slice(0, 2)
         .toUpperCase();
 
-    // Common navigation for ECRMS users
-    const navigationItems = [
-        { label: "Dashboard", path: "/" },
-        { label: "Projects", path: "/projects" },
-        { label: "Change Requests", path: "/change-requests" },
-        { label: "Attachments", path: "/attachments" },
-    ];
+    const roleNavigation = {
+        ADMIN: [
+            { label: "Dashboard", path: "/" },
+            { label: "User Management", path: "/users" },
+            { label: "Role Management", path: "/roles" },
+            { label: "Projects", path: "/projects" },
+            { label: "Change Requests", path: "/change-requests" },
+            { label: "Attachments", path: "/attachments" },
+        ],
+
+        DEVELOPER: [
+            { label: "Dashboard", path: "/" },
+            { label: "My Projects", path: "/projects" },
+            { label: "Change Requests", path: "/change-requests" },
+            { label: "Attachments", path: "/attachments" },
+        ],
+
+        RELEASE_MANAGER: [
+            { label: "Dashboard", path: "/" },
+            { label: "Projects", path: "/projects" },
+            { label: "Release Management", path: "/releases" },
+            { label: "Change Requests", path: "/change-requests" },
+            { label: "Attachments", path: "/attachments" },
+        ],
+
+        APPROVER: [
+            { label: "Dashboard", path: "/" },
+            { label: "Pending Approvals", path: "/approvals" },
+            { label: "Change Requests", path: "/change-requests" },
+            { label: "Attachments", path: "/attachments" },
+        ],
+
+        REVIEWER: [
+            { label: "Dashboard", path: "/" },
+            { label: "Pending Reviews", path: "/reviews" },
+            { label: "Change Requests", path: "/change-requests" },
+            { label: "Attachments", path: "/attachments" },
+        ],
+    };
+
+    const navigationItems = selectedRole
+        ? roleNavigation[selectedRole] || []
+        : [];
 
     return (
         <div className="dashboard-layout">
@@ -79,9 +123,8 @@ function DashboardLayout() {
 
                 {/* SIDEBAR */}
                 <aside
-                    className={`dashboard-sidebar ${
-                        sidebarOpen ? "sidebar-open" : ""
-                    }`}
+                    className={`dashboard-sidebar ${sidebarOpen ? "sidebar-open" : ""
+                        }`}
                 >
 
                     <div className="sidebar-heading">
@@ -89,16 +132,13 @@ function DashboardLayout() {
                     </div>
 
                     <ul className="sidebar-menu">
-
                         {navigationItems.map((item) => (
                             <li key={item.path}>
                                 <NavLink
                                     to={item.path}
                                     end={item.path === "/"}
                                     className={({ isActive }) =>
-                                        `sidebar-link ${
-                                            isActive ? "active" : ""
-                                        }`
+                                        `sidebar-link ${isActive ? "active" : ""}`
                                     }
                                     onClick={() => setSidebarOpen(false)}
                                 >
@@ -106,9 +146,7 @@ function DashboardLayout() {
                                 </NavLink>
                             </li>
                         ))}
-
                     </ul>
-
                 </aside>
 
                 {/* MAIN CONTENT */}

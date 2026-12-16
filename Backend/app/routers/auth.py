@@ -1,6 +1,15 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Response, Request
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    UploadFile,
+    status,
+    Response,
+    Request,
+)
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 from app.models.user_sessions import UserSession
@@ -262,24 +271,35 @@ def logout_user(request: Request, response: Response, db: Session = Depends(get_
 
 
 @router.get("/me")
-def get_logged_in_user(current_user: User = Depends(get_current_user)):
+def get_logged_in_user(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+
+    roles = (
+        db.query(Role.name)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .filter(UserRole.user_id == current_user.id)
+        .all()
+    )
+
+    role_list = [role[0] for role in roles]
     return {
         "id": str(current_user.id),
         "name": current_user.name,
         "email": current_user.email,
+        "profile_image": current_user.profile_image,
         "is_active": current_user.is_active,
+        "roles": role_list
     }
+
 
 @router.put("/profile-image")
 async def update_profile_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    result = await upload_profile_image(
-        file,
-        str(current_user.id)
-    )
+    result = await upload_profile_image(file, str(current_user.id))
 
     current_user.profile_image = result["secure_url"]
 
@@ -288,20 +308,16 @@ async def update_profile_image(
 
     return {
         "message": "Profile image updated successfully",
-        "profile_image": current_user.profile_image
+        "profile_image": current_user.profile_image,
     }
 
 
 @router.delete("/profile-image")
 def remove_profile_image(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     if not current_user.profile_image:
-        raise HTTPException(
-            status_code=404,
-            detail="Profile image not found"
-        )
+        raise HTTPException(status_code=404, detail="Profile image not found")
 
     public_id = str(current_user.id)
 
@@ -311,9 +327,8 @@ def remove_profile_image(
 
     db.commit()
 
-    return {
-        "message": "Profile image deleted successfully"
-    }
+    return {"message": "Profile image deleted successfully"}
+
 
 @router.get("/admin-test")
 def admin_test(current_user: User = Depends(require_roles("ADMIN"))):
@@ -656,4 +671,3 @@ def revoke_user_sessions(db: Session, user_id: UUID):
     for session in sessions:
         session.is_revoked = True
         session.revoked_at = datetime.utcnow()
-
