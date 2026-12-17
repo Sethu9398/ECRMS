@@ -2,25 +2,23 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useRole } from "../context/RoleContext";
 import connectLogo from "../assets/logo.png";
 import "../styles/DashboardLayout.css";
 
 function DashboardLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    // Get logged-in user information from AuthContext
+    // Logged-in user information
     const { user } = useAuth();
 
     const userName = user?.name || "User";
     const profileImage = user?.profile_image;
-    const { activeRole } = useRole();
+
+    // Normalize all assigned roles
     const userRoles = (user?.roles || []).map((role) =>
         role.trim().toUpperCase().replace(/[\s-]+/g, "_")
     );
-    const selectedRole = activeRole || (
-        userRoles.length === 1 ? userRoles[0] : null
-    );
+
     const initials = userName
         .split(" ")
         .filter(Boolean)
@@ -29,6 +27,7 @@ function DashboardLayout() {
         .slice(0, 2)
         .toUpperCase();
 
+    // Navigation items for each role
     const roleNavigation = {
         ADMIN: [
             { label: "Dashboard", path: "/" },
@@ -69,9 +68,17 @@ function DashboardLayout() {
         ],
     };
 
-    const navigationItems = selectedRole
-        ? roleNavigation[selectedRole] || []
-        : [];
+    // Combine navigation from every assigned role
+    const allNavigationItems = userRoles.flatMap(
+        (role) => roleNavigation[role] || []
+    );
+
+    // Remove duplicate navigation links using their paths
+    const navigationItems = Array.from(
+        new Map(
+            allNavigationItems.map((item) => [item.path, item])
+        ).values()
+    );
 
     return (
         <div className="dashboard-layout">
@@ -123,8 +130,9 @@ function DashboardLayout() {
 
                 {/* SIDEBAR */}
                 <aside
-                    className={`dashboard-sidebar ${sidebarOpen ? "sidebar-open" : ""
-                        }`}
+                    className={`dashboard-sidebar ${
+                        sidebarOpen ? "sidebar-open" : ""
+                    }`}
                 >
 
                     <div className="sidebar-heading">
@@ -132,21 +140,28 @@ function DashboardLayout() {
                     </div>
 
                     <ul className="sidebar-menu">
+
                         {navigationItems.map((item) => (
                             <li key={item.path}>
+
                                 <NavLink
                                     to={item.path}
                                     end={item.path === "/"}
                                     className={({ isActive }) =>
-                                        `sidebar-link ${isActive ? "active" : ""}`
+                                        `sidebar-link ${
+                                            isActive ? "active" : ""
+                                        }`
                                     }
                                     onClick={() => setSidebarOpen(false)}
                                 >
                                     {item.label}
                                 </NavLink>
+
                             </li>
                         ))}
+
                     </ul>
+
                 </aside>
 
                 {/* MAIN CONTENT */}

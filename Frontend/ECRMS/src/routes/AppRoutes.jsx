@@ -6,8 +6,9 @@ import Login from "../pages/Login";
 
 import DashboardLayout from "../components/DashboardLayout";
 import ProtectedRoute from "../components/ProtectedRoute";
-import RoleBasedDashboard from "../components/RoleBasedDashboard";
 import { RoleProvider } from "../context/RoleContext";
+import CommonDashboard from "../pages/dashboards/CommonDashboard";
+import UserManagement from "../pages/UserManagement";
 
 function AppRoutes() {
     return (
@@ -24,12 +25,12 @@ function AppRoutes() {
                         <RoleProvider>
                             <DashboardLayout />
                         </RoleProvider>
-                    }
-                >
+                    }>
                     <Route
                         path="/"
-                        element={<RoleBasedDashboard />}
+                        element={<CommonDashboard />}
                     />
+                    <Route path="/users" element={<UserManagement />} />
 
                     {/* Future protected pages */}
                 </Route>
