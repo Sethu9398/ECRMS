@@ -16,6 +16,9 @@ const refreshApi = axios.create({
     withCredentials: true,
 });
 
+// Pages that must never be force-redirected to /login
+const PUBLIC_PATHS = ["/login", "/register"];
+
 // Prevent multiple simultaneous refresh requests
 let refreshPromise = null;
 
@@ -67,8 +70,16 @@ api.interceptors.response.use(
             return api(originalRequest);
 
         } catch (refreshError) {
-            // Refresh token is invalid, expired, or revoked
-            window.location.replace("/login");
+            // Refresh token is invalid, expired, or revoked.
+            // Redirect only from protected pages; reloading a public page
+            // (e.g. /login) would re-trigger /auth/me and loop forever.
+            const isOnPublicPage = PUBLIC_PATHS.some((path) =>
+                window.location.pathname.startsWith(path)
+            );
+
+            if (!isOnPublicPage) {
+                window.location.replace("/login");
+            }
 
             return Promise.reject(refreshError);
         }
