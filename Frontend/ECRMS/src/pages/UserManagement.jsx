@@ -29,6 +29,12 @@ function UserManagement() {
     const [createSuccess, setCreateSuccess] = useState("");
     const [availableRoles, setAvailableRoles] = useState([]);
     const [loadingRoles, setLoadingRoles] = useState(false);
+    const [showRoleModal, setShowRoleModal] = useState(false);
+    const [selectedRoleUser, setSelectedRoleUser] = useState(null);
+    const [selectedRoleIds, setSelectedRoleIds] = useState([]);
+    const [loadingUserRoles, setLoadingUserRoles] = useState(false);
+    const [savingRoles, setSavingRoles] = useState(false);
+    const [roleError, setRoleError] = useState("");
 
     const fetchUsers = async () => {
         try {
@@ -118,6 +124,54 @@ function UserManagement() {
         } finally {
             setLoadingRoles(false);
         }
+    };
+
+    const openRoleModal = async (selectedUser) => {
+        setSelectedRoleUser(selectedUser);
+        setSelectedRoleIds([]);
+        setRoleError("");
+        setShowRoleModal(true);
+
+        try {
+            setLoadingUserRoles(true);
+
+            const response = await api.get(
+                `/auth/admin/users/${selectedUser.id}/roles`
+            );
+
+            const currentRoleIds = (response.data.roles || []).map(
+                (role) => String(role.role_id)
+            );
+
+            setSelectedRoleIds(currentRoleIds);
+        } catch (err) {
+            console.error("Failed to fetch user roles:", err);
+
+            setRoleError(
+                err.response?.data?.detail ||
+                "Unable to load this user's roles."
+            );
+        } finally {
+            setLoadingUserRoles(false);
+        }
+    };
+
+    const handleEditRoleChange = (event) => {
+        const selectedIds = Array.from(
+            event.target.selectedOptions,
+            (option) => option.value
+        );
+
+        setSelectedRoleIds(selectedIds);
+    };
+
+    const closeRoleModal = () => {
+        if (savingRoles) return;
+
+        setShowRoleModal(false);
+        setSelectedRoleUser(null);
+        setSelectedRoleIds([]);
+        setRoleError("");
     };
 
     useEffect(() => {
@@ -245,6 +299,57 @@ function UserManagement() {
 
         return matchesSearch && matchesStatus;
     });
+
+    const handleUpdateUserRoles = async (event) => {
+        event.preventDefault();
+
+        setRoleError("");
+
+        if (selectedRoleIds.length === 0) {
+            setRoleError("A user must have at least one role.");
+            return;
+        }
+
+        try {
+            setSavingRoles(true);
+
+            await api.put(
+                `/auth/admin/users/${selectedRoleUser.id}/roles`,
+                {
+                    role_ids: selectedRoleIds,
+                }
+            );
+
+            const selectedRoleCodes = availableRoles
+                .filter((role) => selectedRoleIds.includes(role.id))
+                .map((role) => role.code);
+
+            setUsers((previousUsers) =>
+                previousUsers.map((item) =>
+                    item.id === selectedRoleUser.id
+                        ? { ...item, roles: selectedRoleCodes }
+                        : item
+                )
+            );
+
+            setShowRoleModal(false);
+            setSelectedRoleUser(null);
+            setSelectedRoleIds([]);
+
+            window.alert(
+                "User roles updated successfully. The user must log in again."
+            );
+        } catch (err) {
+            console.error("Failed to update user roles:", err);
+
+            setRoleError(
+                err.response?.data?.detail ||
+                "Unable to update user roles. Please try again."
+            );
+        } finally {
+            setSavingRoles(false);
+        }
+    };
 
     const activeUsers = users.filter((item) => item.is_active).length;
     const inactiveUsers = users.length - activeUsers;
@@ -416,8 +521,10 @@ function UserManagement() {
 
                             <tbody>
                                 {filteredUsers.map((item) => {
+                                    const isAdminAccount = (item.roles || []).includes("ADMIN");
                                     const isCurrentUser =
-                                        item.id === currentUser?.id;
+                                        Boolean(currentUser?.id) &&
+                                        String(currentUser.id) === String(item.id);
 
                                     return (
                                         <tr key={item.id}>
@@ -503,6 +610,22 @@ function UserManagement() {
                                                         : item.is_active
                                                             ? "Deactivate"
                                                             : "Activate"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="user-status-action"
+                                                    onClick={() => openRoleModal(item)}
+                                                    disabled={isCurrentUser || isAdminAccount}
+                                                    title={
+                                                        isCurrentUser
+                                                            ? "You cannot change your own roles"
+                                                            : isAdminAccount
+                                                                ? "Admin account roles cannot be changed here"
+                                                                : "Change user roles"
+                                                    }
+                                                >
+                                                    <i className="bi bi-person-gear"></i>
+                                                    Edit Roles
                                                 </button>
                                             </td>
 
@@ -680,6 +803,139 @@ function UserManagement() {
 
                         </form>
 
+                    </div>
+                </div>
+            )}
+
+            {/* Edit User Roles Modal */}
+            {showRoleModal && (
+                <div
+                    className="create-user-modal-overlay"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            closeRoleModal();
+                        }
+                    }}
+                >
+                    <div
+                        className="create-user-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-roles-title"
+                    >
+                        <div className="create-user-modal-header">
+                            <div>
+                                <span>USER MANAGEMENT</span>
+
+                                <h3 id="edit-roles-title">
+                                    Edit User Roles
+                                </h3>
+
+                                <p>
+                                    Update assigned roles for{" "}
+                                    <strong>{selectedRoleUser?.name}</strong>.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="create-user-close"
+                                onClick={closeRoleModal}
+                                disabled={savingRoles}
+                                aria-label="Close modal"
+                            >
+                                <i className="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleUpdateUserRoles}>
+                            <div className="create-user-modal-body">
+
+                                {roleError && (
+                                    <div className="create-user-error">
+                                        <i className="bi bi-exclamation-circle"></i>
+                                        {roleError}
+                                    </div>
+                                )}
+
+                                <div className="create-user-field">
+                                    <label htmlFor="edit-user-roles">
+                                        Assign Roles
+                                    </label>
+
+                                    {loadingUserRoles ? (
+                                        <div className="user-table-state">
+                                            <div className="spinner-border text-primary"></div>
+                                            <p>Loading assigned roles...</p>
+                                        </div>
+                                    ) : (
+                                        <select
+                                            id="edit-user-roles"
+                                            className="create-user-role-select"
+                                            multiple
+                                            value={selectedRoleIds}
+                                            onChange={handleEditRoleChange}
+                                            disabled={savingRoles}
+                                        >
+                                            {availableRoles.map((role) => (
+                                                <option
+                                                    key={role.id}
+                                                    value={role.id}
+                                                >
+                                                    {role.name} ({role.code})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+
+                                    <small>
+                                        Hold Ctrl (Windows) or Command (Mac)
+                                        to select multiple roles.
+                                    </small>
+
+                                    {!loadingUserRoles && (
+                                        <div className="selected-role-count">
+                                            {selectedRoleIds.length} role(s) selected
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="create-user-modal-footer">
+
+                                <button
+                                    type="button"
+                                    className="create-user-cancel-btn"
+                                    onClick={closeRoleModal}
+                                    disabled={savingRoles}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className="create-user-submit-btn"
+                                    disabled={
+                                        savingRoles ||
+                                        loadingUserRoles ||
+                                        selectedRoleIds.length === 0
+                                    }
+                                >
+                                    {savingRoles ? (
+                                        <>
+                                            <span className="spinner-border spinner-border-sm"></span>
+                                            Saving...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <i className="bi bi-check-lg"></i>
+                                            Save Roles
+                                        </>
+                                    )}
+                                </button>
+
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
