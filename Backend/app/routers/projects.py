@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -292,3 +293,61 @@ def update_project(
     except Exception:
         db.rollback()
         raise
+
+
+@router.delete("/{project_id}")
+def delete_project(
+    project_id: UUID,
+    current_user: User = Depends(require_roles("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    # Find project whether active or inactive
+    project = (
+        db.query(Project)
+        .filter(Project.id == project_id)
+        .first()
+    )
+
+    if not project:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    # Capture details before deletion; the instance is detached after commit
+    deleted_project = {
+        "project_id": str(project.id),
+        "name": project.name,
+        "is_active": project.is_active,
+    }
+
+    try:
+        # Delete developer assignments
+        db.query(ProjectMember).filter(
+            ProjectMember.project_id == project.id
+        ).delete(synchronize_session=False)
+
+        # Delete project (works for both active and inactive projects)
+        db.delete(project)
+
+        db.commit()
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Project cannot be deleted because it has linked "
+                "change requests or deployments"
+            ),
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "message": "Project deleted successfully",
+        **deleted_project,
+    }
+
