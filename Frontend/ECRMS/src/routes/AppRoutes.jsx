@@ -9,6 +9,7 @@ import ProtectedRoute from "../components/ProtectedRoute";
 import { RoleProvider } from "../context/RoleContext";
 import CommonDashboard from "../pages/dashboards/CommonDashboard";
 import UserManagement from "../pages/UserManagement";
+import RoleManagement from "../pages/RoleManagement";
 
 function AppRoutes() {
     return (
@@ -31,6 +32,7 @@ function AppRoutes() {
                         element={<CommonDashboard />}
                     />
                     <Route path="/users" element={<UserManagement />} />
+                    <Route path="/roles" element={<RoleManagement/>} />
 
                     {/* Future protected pages */}
                 </Route>
