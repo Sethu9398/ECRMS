@@ -11,6 +11,7 @@ import CommonDashboard from "../pages/dashboards/CommonDashboard";
 import UserManagement from "../pages/UserManagement";
 import RoleManagement from "../pages/RoleManagement";
 import ProjectManagement from "../pages/ProjectManagement";
+import AdminChangeRequestManagement from "../pages/AdminChangeRequestManagement";
 
 function AppRoutes() {
     return (
@@ -35,6 +36,7 @@ function AppRoutes() {
                     <Route path="/users" element={<UserManagement />} />
                     <Route path="/roles" element={<RoleManagement/>} />
                     <Route path="/projects" element={<ProjectManagement/>} />
+                    <Route path="/change-requests" element={<AdminChangeRequestManagement/>}/>
 
                     {/* Future protected pages */}
                 </Route>
