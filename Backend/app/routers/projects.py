@@ -10,7 +10,12 @@ from app.models.project_members import ProjectMember
 from app.models.users import User
 from app.models.roles import Role
 from app.models.user_roles import UserRole
-from app.schemas.projects import ProjectCreate, ProjectDetailsResponse, ProjectUpdate
+from app.schemas.projects import (
+    ProjectCreate,
+    ProjectDetailsResponse,
+    MyProjectDetailsResponse,
+    ProjectUpdate,
+)
 from app.core.permissions import require_roles
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
@@ -156,8 +161,7 @@ def get_all_projects(
     return result
 
 
-
-@router.get("/my-projects", response_model=list[ProjectDetailsResponse])
+@router.get("/my-projects", response_model=list[MyProjectDetailsResponse])
 def get_my_projects(
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
@@ -178,52 +182,44 @@ def get_my_projects(
     result = []
 
     for project in projects:
-        developer_ids = (
-            db.query(ProjectMember.user_id)
+        developers = (
+            db.query(User)
+            .join(ProjectMember, ProjectMember.user_id == User.id)
             .filter(ProjectMember.project_id == project.id)
             .all()
         )
 
+        print("REVIEWER ID:", project.reviewer_id)
+
+        reviewer = db.query(User).filter(User.id == project.reviewer_id).first()
+
+        print("REVIEWER OBJECT:", reviewer)
+        print("REVIEWER NAME:", reviewer.name if reviewer else None)
+
+        approver = db.query(User).filter(User.id == project.approver_id).first()
+
+        release_manager = (
+            db.query(User).filter(User.id == project.release_manager_id).first()
+        )
+
         result.append(
-            ProjectDetailsResponse(
+            MyProjectDetailsResponse(
                 id=project.id,
                 name=project.name,
                 is_active=project.is_active,
+                user_name=current_user.name,
                 reviewer_id=project.reviewer_id,
+                reviewer_name=reviewer.name if reviewer else None,
                 approver_id=project.approver_id,
+                approver_name=approver.name if approver else None,
                 release_manager_id=project.release_manager_id,
-                developer_ids=[row[0] for row in developer_ids],
+                release_manager_name=release_manager.name if release_manager else None,
+                developer_ids=[developer.id for developer in developers],
+                developer_names=[developer.name for developer in developers],
             )
         )
 
     return result
-
-
-@router.get("/{project_id}", response_model=ProjectDetailsResponse)
-def get_project_details(
-    project_id: UUID,
-     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
-):
-    project = db.query(Project).filter(Project.id == project_id).first()
-
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
-
-    developer_ids = (
-        db.query(ProjectMember.user_id)
-        .filter(ProjectMember.project_id == project.id)
-        .all()
-    )
-
-    return ProjectDetailsResponse(
-        id=project.id,
-        name=project.name,
-        is_active=project.is_active,
-        reviewer_id=project.reviewer_id,
-        approver_id=project.approver_id,
-        release_manager_id=project.release_manager_id,
-        developer_ids=[row[0] for row in developer_ids],
-    )
 
 
 @router.put("/{project_id}")
@@ -302,17 +298,10 @@ def delete_project(
     db: Session = Depends(get_db),
 ):
     # Find project whether active or inactive
-    project = (
-        db.query(Project)
-        .filter(Project.id == project_id)
-        .first()
-    )
+    project = db.query(Project).filter(Project.id == project_id).first()
 
     if not project:
-        raise HTTPException(
-            status_code=404,
-            detail="Project not found"
-        )
+        raise HTTPException(status_code=404, detail="Project not found")
 
     # Capture details before deletion; the instance is detached after commit
     deleted_project = {
@@ -323,9 +312,9 @@ def delete_project(
 
     try:
         # Delete developer assignments
-        db.query(ProjectMember).filter(
-            ProjectMember.project_id == project.id
-        ).delete(synchronize_session=False)
+        db.query(ProjectMember).filter(ProjectMember.project_id == project.id).delete(
+            synchronize_session=False
+        )
 
         # Delete project (works for both active and inactive projects)
         db.delete(project)
@@ -350,4 +339,3 @@ def delete_project(
         "message": "Project deleted successfully",
         **deleted_project,
     }
-

@@ -16,14 +16,25 @@ class ProjectDetailsResponse(BaseModel):
     id: UUID
     name: str
     is_active: bool
+
     reviewer_id: UUID | None = None
+    reviewer_name: str | None = None
+
     approver_id: UUID | None = None
+    approver_name: str | None = None
+
     release_manager_id: UUID | None = None
+    release_manager_name: str | None = None
 
     developer_ids: list[UUID] = []
+    developer_names: list[str] = []
 
     class Config:
         from_attributes = True
+
+
+class MyProjectDetailsResponse(ProjectDetailsResponse):
+    user_name: str | None = None
 
 
 class ProjectUpdate(BaseModel):

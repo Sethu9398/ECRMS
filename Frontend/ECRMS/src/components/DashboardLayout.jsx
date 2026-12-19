@@ -40,14 +40,14 @@ function DashboardLayout() {
 
         DEVELOPER: [
             { label: "Dashboard", path: "/" },
-            { label: "My Projects", path: "/projects" },
+            { label: "My Projects", path: "/my-projects" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
         ],
 
         RELEASE_MANAGER: [
             { label: "Dashboard", path: "/" },
-            { label: "Projects", path: "/projects" },
+            { label: "Projects", path: "/my-projects" },
             { label: "Release Management", path: "/releases" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
@@ -55,6 +55,7 @@ function DashboardLayout() {
 
         APPROVER: [
             { label: "Dashboard", path: "/" },
+            { label: "Projects", path: "/my-projects" },
             { label: "Pending Approvals", path: "/approvals" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
@@ -62,6 +63,7 @@ function DashboardLayout() {
 
         REVIEWER: [
             { label: "Dashboard", path: "/" },
+            { label: "Projects", path: "/my-projects" },
             { label: "Pending Reviews", path: "/reviews" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
