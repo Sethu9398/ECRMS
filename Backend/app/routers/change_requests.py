@@ -300,18 +300,36 @@ def get_pending_change_requests(
     # Find projects assigned to this reviewer
     projects = (
         db.query(Project)
-        .filter(Project.reviewer_id == current_user.id, Project.is_active == True)
+        .filter(
+            Project.reviewer_id == current_user.id,
+            Project.is_active == True,
+        )
         .all()
     )
 
     project_ids = [project.id for project in projects]
 
     if not project_ids:
-        return {"total": 0, "change_requests": []}
+        return {
+            "total": 0,
+            "change_requests": [],
+        }
 
-    # Get submitted Change Requests from assigned projects
+    # Get submitted Change Requests with Project and User details
     change_requests = (
-        db.query(ChangeRequest)
+        db.query(
+            ChangeRequest,
+            Project.name.label("project_name"),
+            User.name.label("owner_name"),
+        )
+        .join(
+            Project,
+            ChangeRequest.project_id == Project.id,
+        )
+        .join(
+            User,
+            ChangeRequest.owner_id == User.id,
+        )
         .filter(
             ChangeRequest.project_id.in_(project_ids),
             ChangeRequest.status == "SUBMITTED",
@@ -332,14 +350,18 @@ def get_pending_change_requests(
                 "environment": cr.environment,
                 "risk_level": cr.risk_level,
                 "requested_date": cr.requested_date,
+
                 "project_id": str(cr.project_id),
+                "project_name": project_name,
+
                 "owner_id": str(cr.owner_id),
+                "owner_name": owner_name,
+
                 "status": cr.status,
             }
-            for cr in change_requests
+            for cr, project_name, owner_name in change_requests
         ],
     }
-
 
 @router.get("/review/{change_request_id}")
 def get_change_request_details(
