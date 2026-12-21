@@ -41,8 +41,7 @@ function DashboardLayout() {
         DEVELOPER: [
             { label: "Dashboard", path: "/" },
             { label: "My Projects", path: "/my-projects" },
-            { label: "Change Requests", path: "/change-requests" },
-            { label: "Attachments", path: "/attachments" },
+            { label: "Change Requests", path: "/developer/change-requests" },
         ],
 
         RELEASE_MANAGER: [

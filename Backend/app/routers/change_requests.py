@@ -1,4 +1,5 @@
 from datetime import datetime
+import os
 from uuid import UUID
 import uuid
 
@@ -30,7 +31,11 @@ from app.schemas.deployments import (
 )
 from app.models.deployment_logs import DeploymentLog
 from app.models.audit_logs import AuditLog
+from app.models.attachments import Attachment
 from app.services.audit_log import create_audit_log
+
+import cloudinary.utils
+import app.core.cloudinary_config  
 
 router = APIRouter(prefix="/change-requests", tags=["Change Requests"])
 
@@ -180,6 +185,110 @@ def submit_change_request(
         "title": change_request.title,
         "status": change_request.status,
         "owner_id": str(change_request.owner_id),
+    }
+
+
+# With resource_type="auto", Cloudinary stores PDFs/PostScript as "image"
+# and audio files as "video"; everything else (docs, zip, txt, ...) is "raw".
+CLOUDINARY_IMAGE_DOCUMENT_TYPES = {"application/pdf", "application/postscript"}
+
+
+def get_cloudinary_resource_type(content_type: str | None) -> str:
+    content_type = (content_type or "").lower()
+
+    if content_type.startswith("image/") or content_type in CLOUDINARY_IMAGE_DOCUMENT_TYPES:
+        return "image"
+
+    if content_type.startswith(("video/", "audio/")):
+        return "video"
+
+    return "raw"
+
+
+def build_attachment_file_url(attachment: Attachment) -> str:
+    resource_type = get_cloudinary_resource_type(attachment.content_type)
+
+    # Raw public_ids already include the file extension; image/video ones don't.
+    file_format = None
+    if resource_type != "raw":
+        extension = os.path.splitext(attachment.original_name or "")[1]
+        file_format = extension.lstrip(".").lower() or None
+
+    file_url, _ = cloudinary.utils.cloudinary_url(
+        attachment.stored_name,
+        resource_type=resource_type,
+        type="upload",
+        format=file_format,
+        secure=True,
+    )
+
+    return file_url
+
+
+@router.get("/my-requests")
+def get_my_change_requests(
+    current_user: User = Depends(require_roles("DEVELOPER")),
+    db: Session = Depends(get_db),
+):
+    change_requests = (
+        db.query(ChangeRequest)
+        .filter(ChangeRequest.owner_id == current_user.id)
+        .order_by(ChangeRequest.requested_date.desc())
+        .all()
+    )
+
+    result = []
+
+    for cr in change_requests:
+
+        attachments = (
+            db.query(Attachment)
+            .filter(Attachment.change_request_id == cr.id)
+            .order_by(Attachment.created_at.desc())
+            .all()
+        )
+
+        result.append(
+            {
+                "id": str(cr.id),
+                "title": cr.title,
+                "status": cr.status,
+                "version": cr.version,
+                "description": cr.description,
+                "justification": cr.justification,
+                "implementation_details": cr.implementation_details,
+                "rollback_plan": cr.rollback_plan,
+                "change_type": cr.change_type,
+                "environment": cr.environment,
+                "risk_level": cr.risk_level,
+                "requested_date": cr.requested_date,
+                "security_review_required": cr.security_review_required,
+                "required_approvals": cr.required_approvals,
+                "project_id": str(cr.project_id),
+                "owner_id": str(cr.owner_id),
+                "total_attachments": len(attachments),
+                "attachments": [
+                    {
+                        "attachment_id": str(item.id),
+                        "original_name": item.original_name,
+                        "stored_name": item.stored_name,
+                        "content_type": item.content_type,
+                        "file_size": item.file_size,
+                        "purpose": item.purpose,
+                        "resource_type": get_cloudinary_resource_type(
+                            item.content_type
+                        ),
+                        "file_url": build_attachment_file_url(item),
+                        "created_at": item.created_at,
+                    }
+                    for item in attachments
+                ],
+            }
+        )
+
+    return {
+        "total": len(result),
+        "change_requests": result,
     }
 
 

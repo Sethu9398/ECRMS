@@ -13,6 +13,7 @@ import RoleManagement from "../pages/RoleManagement";
 import ProjectManagement from "../pages/ProjectManagement";
 import AdminChangeRequestManagement from "../pages/AdminChangeRequestManagement";
 import MyProjects from "../pages/MyProjects";
+import DeveloperChangeRequests from "../pages/DeveloperChangeRequests";
 
 function AppRoutes() {
     return (
@@ -39,6 +40,7 @@ function AppRoutes() {
                     <Route path="/projects" element={<ProjectManagement />} />
                     <Route path="/change-requests" element={<AdminChangeRequestManagement />} />
                     <Route path="/my-projects" element={<MyProjects/>}/>
+                    <Route path="/developer/change-requests" element={<DeveloperChangeRequests/>}/>
 
                     {/* Future protected pages */}
                 </Route>
