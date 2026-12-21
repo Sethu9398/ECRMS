@@ -33,6 +33,31 @@ const getErrorMessage = (error) => {
     return error?.message || "Something went wrong.";
 };
 
+// Convert file size into readable format
+const formatFileSize = (bytes) => {
+    if (bytes === null || bytes === undefined || bytes === "") {
+        return "Size unavailable";
+    }
+
+    const size = Number(bytes);
+
+    if (!Number.isFinite(size) || size < 0) {
+        return "Size unavailable";
+    }
+
+    if (size < 1024) return `${size} Bytes`;
+
+    if (size < 1024 * 1024) {
+        return `${(size / 1024).toFixed(2)} KB`;
+    }
+
+    if (size < 1024 * 1024 * 1024) {
+        return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+};
+
 const ReviewerPendingReviews = () => {
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -68,7 +93,7 @@ const ReviewerPendingReviews = () => {
                 ? data.change_requests
                 : [];
 
-            // Project and owner names are already returned by backend.
+            // Attachment information is already returned by this API.
             setRequests(pendingRequests);
         } catch (err) {
             setError(getErrorMessage(err));
@@ -124,16 +149,24 @@ const ReviewerPendingReviews = () => {
                 `/change-requests/review/${requestId}`
             );
 
-            // Details API returns request details.
-            // Merge names from pending-list API response.
+            // Get the matching request from pending-list API.
             const pendingRequest = requests.find(
                 (item) => item.id === requestId
             );
 
+            // Details API does not return attachments.
+            // Therefore, use attachments from pending-list API.
             setSelectedRequest({
                 ...response.data,
-                project_name: pendingRequest?.project_name || "Project name unavailable",
-                owner_name: pendingRequest?.owner_name || "Developer name unavailable",
+                project_name:
+                    pendingRequest?.project_name || "Project name unavailable",
+                owner_name:
+                    pendingRequest?.owner_name || "Developer name unavailable",
+                attachments: Array.isArray(pendingRequest?.attachments)
+                    ? pendingRequest.attachments
+                    : [],
+                total_attachments:
+                    pendingRequest?.total_attachments || 0,
             });
         } catch (err) {
             setReviewError(getErrorMessage(err));
@@ -264,7 +297,7 @@ const ReviewerPendingReviews = () => {
                             ).length
                         }
                     </strong>
-                </div>
+                    </div>
             </div>
 
             {/* Search and filter */}
@@ -545,6 +578,108 @@ const ReviewerPendingReviews = () => {
                                             {selectedRequest.owner_name ||
                                                 "Developer name unavailable"}
                                         </strong>
+                                    </div>
+
+                                    {/* Attachments Section */}
+                                    <div className="rpr-detail-item">
+                                        <span>
+                                            Attachments (
+                                            {selectedRequest.attachments?.length || 0}
+                                            )
+                                        </span>
+
+                                        {!selectedRequest.attachments ||
+                                        selectedRequest.attachments.length === 0 ? (
+                                            <p>No attachments available for this request.</p>
+                                        ) : (
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    gap: "14px",
+                                                    marginTop: "8px",
+                                                }}
+                                            >
+                                                {selectedRequest.attachments.map(
+                                                    (attachment) => (
+                                                        <div
+                                                            key={attachment.attachment_id}
+                                                            style={{
+                                                                display: "flex",
+                                                                justifyContent: "space-between",
+                                                                alignItems: "center",
+                                                                gap: "12px",
+                                                                flexWrap: "wrap",
+                                                                border: "1px solid #e2e8f0",
+                                                                borderRadius: "8px",
+                                                                padding: "14px",
+                                                                background: "#f8fafc",
+                                                            }}
+                                                        >
+                                                            <div
+                                                                style={{
+                                                                    minWidth: 0,
+                                                                    flex: 1,
+                                                                }}
+                                                            >
+                                                                <strong
+                                                                    style={{
+                                                                        display: "block",
+                                                                        overflowWrap: "anywhere",
+                                                                        color: "#334155",
+                                                                    }}
+                                                                >
+                                                                    {attachment.original_name ||
+                                                                        "Unnamed attachment"}
+                                                                </strong>
+
+                                                                <small
+                                                                    style={{
+                                                                        display: "block",
+                                                                        color: "#64748b",
+                                                                        marginTop: "5px",
+                                                                    }}
+                                                                >
+                                                                    {formatFileSize(
+                                                                        attachment.file_size
+                                                                    )}
+                                                                </small>
+                                                            </div>
+
+                                                            {attachment.file_url ? (
+                                                                <a
+                                                                    href={attachment.file_url}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    style={{
+                                                                        display: "inline-block",
+                                                                        padding: "8px 12px",
+                                                                        borderRadius: "6px",
+                                                                        background: "#2563eb",
+                                                                        color: "#ffffff",
+                                                                        textDecoration: "none",
+                                                                        fontSize: "12px",
+                                                                        fontWeight: 600,
+                                                                        whiteSpace: "nowrap",
+                                                                    }}
+                                                                >
+                                                                    Open / Download
+                                                                </a>
+                                                            ) : (
+                                                                <span
+                                                                    style={{
+                                                                        color: "#64748b",
+                                                                        fontSize: "12px",
+                                                                    }}
+                                                                >
+                                                                    File link unavailable
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="rpr-review-form">

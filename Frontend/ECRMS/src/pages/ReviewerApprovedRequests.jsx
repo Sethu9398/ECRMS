@@ -35,6 +35,27 @@ const getErrorMessage = (error) => {
     return error?.message || "Unable to load approved requests.";
 };
 
+// Convert attachment size (bytes) into a readable expression.
+const formatFileSize = (bytes) => {
+    if (bytes === null || bytes === undefined || bytes === "") {
+        return "Size unavailable";
+    }
+
+    const size = Number(bytes);
+
+    if (!Number.isFinite(size) || size < 0) {
+        return "Size unavailable";
+    }
+
+    if (size < 1024) return `${size} Bytes`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
+    if (size < 1024 * 1024 * 1024) {
+        return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+};
+
 const ReviewerApprovedRequests = () => {
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -121,6 +142,12 @@ const ReviewerApprovedRequests = () => {
                 ...response.data,
                 project_name: requestFromList?.project_name,
                 owner_name: requestFromList?.owner_name,
+                // The details endpoint does not include attachments.
+                // Reuse attachment data returned by the approved-list API.
+                attachments: Array.isArray(requestFromList?.attachments)
+                    ? requestFromList.attachments
+                    : [],
+                total_attachments: requestFromList?.total_attachments || 0,
             });
         } catch (err) {
             setError(getErrorMessage(err));
@@ -470,6 +497,114 @@ const ReviewerApprovedRequests = () => {
                                 <div className="rpr-detail-item">
                                     <span>Request ID</span>
                                     <strong>{selectedRequest.id}</strong>
+                                </div>
+
+                                {/* Attachments */}
+                                <div className="rpr-detail-item">
+                                    <span>
+                                        Attachments (
+                                        {selectedRequest.attachments?.length || 0}
+                                        )
+                                    </span>
+
+                                    {!selectedRequest.attachments ||
+                                    selectedRequest.attachments.length === 0 ? (
+                                        <p>No attachments available for this request.</p>
+                                    ) : (
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                flexDirection: "column",
+                                                gap: "10px",
+                                                marginTop: "8px",
+                                            }}
+                                        >
+                                            {selectedRequest.attachments.map(
+                                                (attachment, index) => (
+                                                    <div
+                                                        key={
+                                                            attachment.attachment_id ||
+                                                            attachment.id ||
+                                                            index
+                                                        }
+                                                        style={{
+                                                            display: "flex",
+                                                            justifyContent: "space-between",
+                                                            alignItems: "center",
+                                                            gap: "12px",
+                                                            flexWrap: "wrap",
+                                                            padding: "12px 14px",
+                                                            border: "1px solid #e2e8f0",
+                                                            borderRadius: "8px",
+                                                            background: "#f8fafc",
+                                                        }}
+                                                    >
+                                                        <div
+                                                            style={{
+                                                                display: "flex",
+                                                                flexDirection: "column",
+                                                                gap: "5px",
+                                                                minWidth: 0,
+                                                                flex: 1,
+                                                            }}
+                                                        >
+                                                            <strong
+                                                                style={{
+                                                                    color: "#334155",
+                                                                    fontSize: "13px",
+                                                                    overflowWrap: "anywhere",
+                                                                }}
+                                                            >
+                                                                {attachment.original_name ||
+                                                                    "Unnamed attachment"}
+                                                            </strong>
+
+                                                            <span
+                                                                style={{
+                                                                    color: "#64748b",
+                                                                    fontSize: "12px",
+                                                                }}
+                                                            >
+                                                                {formatFileSize(
+                                                                    attachment.file_size
+                                                                )}
+                                                            </span>
+                                                        </div>
+
+                                                        {attachment.file_url ? (
+                                                            <a
+                                                                href={attachment.file_url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                style={{
+                                                                    display: "inline-block",
+                                                                    padding: "8px 12px",
+                                                                    borderRadius: "6px",
+                                                                    background: "#2563eb",
+                                                                    color: "#ffffff",
+                                                                    textDecoration: "none",
+                                                                    fontSize: "12px",
+                                                                    fontWeight: 600,
+                                                                    whiteSpace: "nowrap",
+                                                                }}
+                                                            >
+                                                                Open / Download
+                                                            </a>
+                                                        ) : (
+                                                            <span
+                                                                style={{
+                                                                    color: "#64748b",
+                                                                    fontSize: "12px",
+                                                                }}
+                                                            >
+                                                                File URL unavailable
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                             </div>
