@@ -63,7 +63,7 @@ function DashboardLayout() {
         REVIEWER: [
             { label: "Dashboard", path: "/" },
             { label: "Projects", path: "/my-projects" },
-            { label: "Pending Reviews", path: "/reviews" },
+            { label: "Pending Reviews", path: "/reviewer/pending-reviews" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
         ],

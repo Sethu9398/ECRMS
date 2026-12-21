@@ -14,6 +14,7 @@ import ProjectManagement from "../pages/ProjectManagement";
 import AdminChangeRequestManagement from "../pages/AdminChangeRequestManagement";
 import MyProjects from "../pages/MyProjects";
 import DeveloperChangeRequests from "../pages/DeveloperChangeRequests";
+import ReviewerPendingReviews from "../pages/ReviewerPendingReviews";
 
 function AppRoutes() {
     return (
@@ -41,6 +42,7 @@ function AppRoutes() {
                     <Route path="/change-requests" element={<AdminChangeRequestManagement />} />
                     <Route path="/my-projects" element={<MyProjects/>}/>
                     <Route path="/developer/change-requests" element={<DeveloperChangeRequests/>}/>
+                    <Route path="/reviewer/pending-reviews" element={<ReviewerPendingReviews/>}/>
 
                     {/* Future protected pages */}
                 </Route>
