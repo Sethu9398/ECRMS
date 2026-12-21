@@ -338,9 +338,21 @@ def get_pending_change_requests(
         .all()
     )
 
-    return {
-        "total": len(change_requests),
-        "change_requests": [
+    result = []
+
+    for cr, project_name, owner_name in change_requests:
+
+        # Get attachments for this Change Request
+        attachments = (
+            db.query(Attachment)
+            .filter(
+                Attachment.change_request_id == cr.id
+            )
+            .order_by(Attachment.created_at.desc())
+            .all()
+        )
+
+        result.append(
             {
                 "id": str(cr.id),
                 "title": cr.title,
@@ -358,12 +370,33 @@ def get_pending_change_requests(
                 "owner_name": owner_name,
 
                 "status": cr.status,
+
+                # Attachment information
+                "total_attachments": len(attachments),
+
+                "attachments": [
+                    {
+                        "attachment_id": str(item.id),
+                        "original_name": item.original_name,
+                        "stored_name": item.stored_name,
+                        "content_type": item.content_type,
+                        "file_size": item.file_size,
+                        "purpose": item.purpose,
+                        "resource_type": get_cloudinary_resource_type(
+                            item.content_type
+                        ),
+                        "file_url": build_attachment_file_url(item),
+                        "created_at": item.created_at,
+                    }
+                    for item in attachments
+                ],
             }
-            for cr, project_name, owner_name in change_requests
-        ],
+        )
+
+    return {
+        "total": len(result),
+        "change_requests": result,
     }
-
-
 
 @router.get("/review/approved")
 def get_approved_change_requests(
@@ -411,9 +444,21 @@ def get_approved_change_requests(
         .all()
     )
 
-    return {
-        "total": len(change_requests),
-        "change_requests": [
+    result = []
+
+    for cr, project_name, owner_name in change_requests:
+
+        # Get attachments for this Change Request
+        attachments = (
+            db.query(Attachment)
+            .filter(
+                Attachment.change_request_id == cr.id
+            )
+            .order_by(Attachment.created_at.desc())
+            .all()
+        )
+
+        result.append(
             {
                 "id": str(cr.id),
                 "title": cr.title,
@@ -426,14 +471,40 @@ def get_approved_change_requests(
                 "requested_date": cr.requested_date,
                 "security_review_required": cr.security_review_required,
                 "required_approvals": cr.required_approvals,
+
                 "project_id": str(cr.project_id),
                 "project_name": project_name,
+
                 "owner_id": str(cr.owner_id),
                 "owner_name": owner_name,
+
                 "status": cr.status,
+
+                # Attachment information
+                "total_attachments": len(attachments),
+
+                "attachments": [
+                    {
+                        "attachment_id": str(item.id),
+                        "original_name": item.original_name,
+                        "stored_name": item.stored_name,
+                        "content_type": item.content_type,
+                        "file_size": item.file_size,
+                        "purpose": item.purpose,
+                        "resource_type": get_cloudinary_resource_type(
+                            item.content_type
+                        ),
+                        "file_url": build_attachment_file_url(item),
+                        "created_at": item.created_at,
+                    }
+                    for item in attachments
+                ],
             }
-            for cr, project_name, owner_name in change_requests
-        ],
+        )
+
+    return {
+        "total": len(result),
+        "change_requests": result,
     }
 
 
