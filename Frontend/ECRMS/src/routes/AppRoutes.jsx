@@ -16,6 +16,7 @@ import MyProjects from "../pages/MyProjects";
 import DeveloperChangeRequests from "../pages/DeveloperChangeRequests";
 import ReviewerPendingReviews from "../pages/ReviewerPendingReviews";
 import ReviewerApprovedRequests from "../pages/ReviewerApprovedRequests";
+import ApproverPendingRequests from "../pages/ApproverPendingRequests";
 
 function AppRoutes() {
     return (
@@ -45,6 +46,7 @@ function AppRoutes() {
                     <Route path="/developer/change-requests" element={<DeveloperChangeRequests />} />
                     <Route path="/reviewer/pending-reviews" element={<ReviewerPendingReviews />} />
                     <Route path="/reviewer/approved-requests" element={<ReviewerApprovedRequests/>}/>
+                    <Route  path="/approver/pending-requests" element={<ApproverPendingRequests/>}/>
                     {/* Future protected pages */}
                 </Route>
             </Route>

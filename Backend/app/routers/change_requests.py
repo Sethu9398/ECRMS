@@ -827,26 +827,45 @@ def get_change_request_versions(
     }
 
 
+
 @router.get("/approval/pending")
 def get_pending_approval_requests(
     current_user: User = Depends(require_roles("APPROVER")),
     db: Session = Depends(get_db),
 ):
-    # Find projects assigned to this approver
+    # Find active projects assigned to this approver
     projects = (
         db.query(Project)
-        .filter(Project.approver_id == current_user.id, Project.is_active == True)
+        .filter(
+            Project.approver_id == current_user.id,
+            Project.is_active == True,
+        )
         .all()
     )
 
     project_ids = [project.id for project in projects]
 
     if not project_ids:
-        return {"total": 0, "change_requests": []}
+        return {
+            "total": 0,
+            "change_requests": [],
+        }
 
-    # Get reviewer-approved Change Requests
+    # Get reviewer-approved requests with project and developer names
     change_requests = (
-        db.query(ChangeRequest)
+        db.query(
+            ChangeRequest,
+            Project.name.label("project_name"),
+            User.name.label("owner_name"),
+        )
+        .join(
+            Project,
+            ChangeRequest.project_id == Project.id,
+        )
+        .join(
+            User,
+            ChangeRequest.owner_id == User.id,
+        )
         .filter(
             ChangeRequest.project_id.in_(project_ids),
             ChangeRequest.status == "REVIEW_APPROVED",
@@ -855,24 +874,98 @@ def get_pending_approval_requests(
         .all()
     )
 
-    return {
-        "total": len(change_requests),
-        "change_requests": [
+    result = []
+
+    for cr, project_name, owner_name in change_requests:
+
+        # Find the latest approved reviewer record
+        reviewer_record = (
+            db.query(
+                Review,
+                User.name.label("reviewer_name"),
+            )
+            .join(
+                User,
+                Review.reviewer_id == User.id,
+            )
+            .filter(
+                Review.change_request_id == cr.id,
+                Review.decision == "APPROVED",
+            )
+            .order_by(Review.created_at.desc())
+            .first()
+        )
+
+        reviewer_name = (
+            reviewer_record[1]
+            if reviewer_record
+            else "Reviewer name unavailable"
+        )
+
+        # Get attachments for this Change Request
+        attachments = (
+            db.query(Attachment)
+            .filter(
+                Attachment.change_request_id == cr.id,
+            )
+            .order_by(Attachment.created_at.desc())
+            .all()
+        )
+
+        result.append(
             {
                 "id": str(cr.id),
                 "title": cr.title,
                 "description": cr.description,
+                "justification": cr.justification,
+                "implementation_details": cr.implementation_details,
+                "rollback_plan": cr.rollback_plan,
                 "change_type": cr.change_type,
                 "environment": cr.environment,
                 "risk_level": cr.risk_level,
                 "version": cr.version,
+                "requested_date": cr.requested_date,
+                "security_review_required": cr.security_review_required,
                 "required_approvals": cr.required_approvals,
+
+                # Project details
                 "project_id": str(cr.project_id),
+                "project_name": project_name,
+
+                # Developer details
                 "owner_id": str(cr.owner_id),
+                "owner_name": owner_name,
+
+                # Reviewer details
+                "reviewer_name": reviewer_name,
+
                 "status": cr.status,
+
+                # Attachment information
+                "total_attachments": len(attachments),
+
+                "attachments": [
+                    {
+                        "attachment_id": str(item.id),
+                        "original_name": item.original_name,
+                        "stored_name": item.stored_name,
+                        "content_type": item.content_type,
+                        "file_size": item.file_size,
+                        "purpose": item.purpose,
+                        "resource_type": get_cloudinary_resource_type(
+                            item.content_type
+                        ),
+                        "file_url": build_attachment_file_url(item),
+                        "created_at": item.created_at,
+                    }
+                    for item in attachments
+                ],
             }
-            for cr in change_requests
-        ],
+        )
+
+    return {
+        "total": len(result),
+        "change_requests": result,
     }
 
 
