@@ -339,3 +339,85 @@ def delete_project(
         "message": "Project deleted successfully",
         **deleted_project,
     }
+
+
+
+@router.get("/{project_id}")
+def get_project_details(
+    project_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Find project by ID
+    project = (
+        db.query(Project)
+        .filter(Project.id == project_id)
+        .first()
+    )
+
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found"
+        )
+
+    # Get Reviewer details
+    reviewer = (
+        db.query(User)
+        .filter(User.id == project.reviewer_id)
+        .first()
+    )
+
+    # Get Approver details
+    approver = (
+        db.query(User)
+        .filter(User.id == project.approver_id)
+        .first()
+    )
+
+    # Get Release Manager details
+    release_manager = (
+        db.query(User)
+        .filter(User.id == project.release_manager_id)
+        .first()
+    )
+
+    # Get Developer details
+    developers = (
+        db.query(User)
+        .join(
+            ProjectMember,
+            ProjectMember.user_id == User.id
+        )
+        .filter(ProjectMember.project_id == project.id)
+        .all()
+    )
+
+    return {
+        "id": str(project.id),
+        "name": project.name,
+        "is_active": project.is_active,
+
+        "reviewer": {
+            "id": str(reviewer.id),
+            "name": reviewer.name
+        } if reviewer else None,
+
+        "approver": {
+            "id": str(approver.id),
+            "name": approver.name
+        } if approver else None,
+
+        "release_manager": {
+            "id": str(release_manager.id),
+            "name": release_manager.name
+        } if release_manager else None,
+
+        "developers": [
+            {
+                "id": str(developer.id),
+                "name": developer.name
+            }
+            for developer in developers
+        ]
+    }

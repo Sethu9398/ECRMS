@@ -234,11 +234,26 @@ function ProjectManagement() {
         }
     };
 
-    // View project details
+    // Convert the single-project API response into the shape used by the UI.
+    // GET /projects/{project_id} returns nested role objects and developer objects.
+    const normalizeProjectDetails = (details) => ({
+        ...details,
+        reviewer_id: details.reviewer?.id || details.reviewer_id || "",
+        approver_id: details.approver?.id || details.approver_id || "",
+        release_manager_id:
+            details.release_manager?.id || details.release_manager_id || "",
+        developers: Array.isArray(details.developers)
+            ? details.developers
+            : (details.developer_ids || []).map((id) => ({ id: String(id) })),
+    });
+
+    // View project details using the dedicated single-project API.
     const handleViewDetails = async (project) => {
         try {
-            const response = await api.get(`/projects/${project.id}`);
-            setSelectedProject(response.data);
+            const response = await api.get(
+                `/projects/${encodeURIComponent(project.id)}`
+            );
+            setSelectedProject(normalizeProjectDetails(response.data));
             setShowDetailsModal(true);
         } catch (err) {
             console.error("Failed to load project details:", err);
@@ -249,24 +264,35 @@ function ProjectManagement() {
         }
     };
 
-    // Open project update modal and load the latest project details
+    // Open project update modal and load the latest details from the API.
     const openEditModal = async (project) => {
         setEditingProject(project);
         setEditError("");
+        setEditFormData(initialForm);
         setLoadingEditProject(true);
         setShowEditModal(true);
+
         try {
-            const response = await api.get(`/projects/${project.id}`);
-            const details = response.data;
+            const response = await api.get(
+                `/projects/${encodeURIComponent(project.id)}`
+            );
+            const details = normalizeProjectDetails(response.data);
+
             setEditFormData({
                 name: details.name || "",
                 reviewer_id: String(details.reviewer_id || ""),
                 approver_id: String(details.approver_id || ""),
                 release_manager_id: String(details.release_manager_id || ""),
-                developer_ids: (details.developer_ids || []).map(String),
+                developer_ids: details.developers
+                    .map((developer) => String(developer.id))
+                    .filter(Boolean),
             });
         } catch (err) {
-            setEditError(err.response?.data?.detail || "Unable to load project details.");
+            console.error("Failed to load project for update:", err);
+            setEditError(
+                err.response?.data?.detail ||
+                "Unable to load project details. Please close and try again."
+            );
         } finally {
             setLoadingEditProject(false);
         }
@@ -1045,11 +1071,11 @@ function ProjectManagement() {
                                     </div>
                                     <div>
                                         <small>Developers</small>
-                                        {(selectedProject.developer_ids || []).length > 0 ? (
-                                            selectedProject.developer_ids.map((id) => (
-                                                <p key={id}>
-                                                    {getUserName(id)}
-                                                    <span>{getUserEmail(id)}</span>
+                                        {(selectedProject.developers || []).length > 0 ? (
+                                            selectedProject.developers.map((developer) => (
+                                                <p key={developer.id}>
+                                                    {developer.name || getUserName(developer.id)}
+                                                    <span>{getUserEmail(developer.id)}</span>
                                                 </p>
                                             ))
                                         ) : (
@@ -1064,8 +1090,8 @@ function ProjectManagement() {
                                     </div>
                                     <div>
                                         <small>Reviewer</small>
-                                        <p>{getUserName(selectedProject.reviewer_id)}</p>
-                                        <span>{getUserEmail(selectedProject.reviewer_id)}</span>
+                                        <p>{selectedProject.reviewer?.name || getUserName(selectedProject.reviewer_id)}</p>
+                                        <span>{getUserEmail(selectedProject.reviewer?.id || selectedProject.reviewer_id)}</span>
                                     </div>
                                 </div>
 
@@ -1075,8 +1101,8 @@ function ProjectManagement() {
                                     </div>
                                     <div>
                                         <small>Approver</small>
-                                        <p>{getUserName(selectedProject.approver_id)}</p>
-                                        <span>{getUserEmail(selectedProject.approver_id)}</span>
+                                        <p>{selectedProject.approver?.name || getUserName(selectedProject.approver_id)}</p>
+                                        <span>{getUserEmail(selectedProject.approver?.id || selectedProject.approver_id)}</span>
                                     </div>
                                 </div>
 
@@ -1086,8 +1112,8 @@ function ProjectManagement() {
                                     </div>
                                     <div>
                                         <small>Release Manager</small>
-                                        <p>{getUserName(selectedProject.release_manager_id)}</p>
-                                        <span>{getUserEmail(selectedProject.release_manager_id)}</span>
+                                        <p>{selectedProject.release_manager?.name || getUserName(selectedProject.release_manager_id)}</p>
+                                        <span>{getUserEmail(selectedProject.release_manager?.id || selectedProject.release_manager_id)}</span>
                                     </div>
                                 </div>
                             </div>
