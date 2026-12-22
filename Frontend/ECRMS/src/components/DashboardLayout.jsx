@@ -55,9 +55,9 @@ function DashboardLayout() {
         APPROVER: [
             { label: "Dashboard", path: "/" },
             { label: "Projects", path: "/my-projects" },
-            { label: "Pending Approvals", path: "/approvals" },
-            { label: "Change Requests", path: "/change-requests" },
-            { label: "Attachments", path: "/attachments" },
+            { label: "Pending Approvals", path: "/approver/pending-requests" },
+            // { label: "Change Requests", path: "/change-requests" },
+            // { label: "Attachments", path: "/attachments" },
         ],
 
         REVIEWER: [
@@ -65,7 +65,6 @@ function DashboardLayout() {
             { label: "Projects", path: "/my-projects" },
             { label: "Pending Reviews", path: "/reviewer/pending-reviews" },
             { label: "Approved Request", path: "/reviewer/approved-requests" },
-            { label: "Attachments", path: "/attachments" },
         ],
     };
 
