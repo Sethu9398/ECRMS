@@ -47,7 +47,7 @@ function DashboardLayout() {
         RELEASE_MANAGER: [
             { label: "Dashboard", path: "/" },
             { label: "Projects", path: "/my-projects" },
-            { label: "Release Management", path: "/releases" },
+            { label: "Release Management", path: "/release-manager/deployments" },
             { label: "Change Requests", path: "/change-requests" },
             { label: "Attachments", path: "/attachments" },
         ],
