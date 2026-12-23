@@ -8,16 +8,24 @@ import "../styles/DashboardLayout.css";
 function DashboardLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    // Logged-in user information
     const { user } = useAuth();
 
     const userName = user?.name || "User";
     const profileImage = user?.profile_image;
 
-    // Normalize all assigned roles
-    const userRoles = (user?.roles || []).map((role) =>
-        role.trim().toUpperCase().replace(/[\s-]+/g, "_")
-    );
+    // Normalize assigned roles (supports string and object role values)
+    const userRoles = (Array.isArray(user?.roles) ? user.roles : [])
+        .map((role) => {
+            const roleName =
+                typeof role === "string"
+                    ? role
+                    : role?.name || role?.role_name || role?.role;
+
+            return typeof roleName === "string"
+                ? roleName.trim().toUpperCase().replace(/[\s-]+/g, "_")
+                : "";
+        })
+        .filter(Boolean);
 
     const initials = userName
         .split(" ")
@@ -56,8 +64,6 @@ function DashboardLayout() {
             { label: "Dashboard", path: "/" },
             { label: "Projects", path: "/my-projects" },
             { label: "Pending Approvals", path: "/approver/pending-requests" },
-            // { label: "Change Requests", path: "/change-requests" },
-            // { label: "Attachments", path: "/attachments" },
         ],
 
         REVIEWER: [
@@ -68,12 +74,12 @@ function DashboardLayout() {
         ],
     };
 
-    // Combine navigation from every assigned role
+    // Get navigation from ALL assigned roles
     const allNavigationItems = userRoles.flatMap(
         (role) => roleNavigation[role] || []
     );
 
-    // Remove duplicate navigation links using their paths
+    // Remove duplicate links while preserving their original order
     const navigationItems = Array.from(
         new Map(
             allNavigationItems.map((item) => [item.path, item])
