@@ -17,6 +17,7 @@ import DeveloperChangeRequests from "../pages/DeveloperChangeRequests";
 import ReviewerPendingReviews from "../pages/ReviewerPendingReviews";
 import ReviewerApprovedRequests from "../pages/ReviewerApprovedRequests";
 import ApproverPendingRequests from "../pages/ApproverPendingRequests";
+import ReleaseManagerDeployment from "../pages/ReleaseManagerDeployment";
 
 function AppRoutes() {
     return (
@@ -47,6 +48,7 @@ function AppRoutes() {
                     <Route path="/reviewer/pending-reviews" element={<ReviewerPendingReviews />} />
                     <Route path="/reviewer/approved-requests" element={<ReviewerApprovedRequests/>}/>
                     <Route  path="/approver/pending-requests" element={<ApproverPendingRequests/>}/>
+                    <Route path="/release-manager/deployments" element={<ReleaseManagerDeployment/>}/>
                     {/* Future protected pages */}
                 </Route>
             </Route>
