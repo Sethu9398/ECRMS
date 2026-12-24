@@ -28,7 +28,7 @@ from app.schemas.auth import (
     AdminUserListResponse,
 )
 from app.core.security import REFRESH_TOKEN_EXPIRE_DAYS, hash_password
-from app.schemas.auth import TokenResponse, RefreshTokenRequest
+from app.schemas.auth import TokenResponse, RefreshTokenRequest,UserNameUpdate
 from app.core.dependencies import get_current_user
 from app.core.security import (
     verify_password,
@@ -671,3 +671,30 @@ def revoke_user_sessions(db: Session, user_id: UUID):
     for session in sessions:
         session.is_revoked = True
         session.revoked_at = datetime.utcnow()
+
+
+@router.patch("/profile")
+def update_username(
+    payload: UserNameUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    new_name = payload.name.strip()
+
+    if len(new_name) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Username must contain at least 2 characters",
+        )
+
+    current_user.name = new_name
+
+    db.commit()
+    db.refresh(current_user)
+
+    return {
+        "message": "Username updated successfully",
+        "user_id": str(current_user.id),
+        "name": current_user.name,
+        "email": current_user.email,
+    }
