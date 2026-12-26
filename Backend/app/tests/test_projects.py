@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from uuid import uuid4
+
 import pytest
 from fastapi import HTTPException
 
@@ -40,24 +41,40 @@ class FakeDB:
         member_rows=None,
         role_user=None,
         role_assignment=None,
+        user_first_results=None,
     ):
         self.first_by_model = first_by_model or {}
         self.all_by_model = all_by_model or {}
         self.member_rows = list(member_rows or [])
         self.role_user = role_user
         self.role_assignment = role_assignment
-
+        # Optional ordered results for the successive User.first() calls in
+        # get_project_details (reviewer, approver, release manager).
+        self.user_first_results = list(user_first_results or [])
         self.added = []
         self.committed = False
         self.rolled_back = False
         self.refreshed = []
+        self.queries = []
 
     def query(self, model):
+        self.queries.append(model)
+
+        # get_all_projects/get_project_details query ProjectMember.user_id,
+        # which is a SQLAlchemy column expression rather than the model class.
         if model is api.ProjectMember.user_id:
             return FakeQuery(all_result=self.member_rows)
 
         if model is api.User:
-            return FakeQuery(first_result=self.role_user)
+            if self.user_first_results:
+                return FakeQuery(
+                    first_result=self.user_first_results.pop(0),
+                    all_result=self.all_by_model.get(api.User, []),
+                )
+            return FakeQuery(
+                first_result=self.first_by_model.get(api.User, self.role_user),
+                all_result=self.all_by_model.get(api.User, []),
+            )
 
         if model is api.UserRole:
             return FakeQuery(first_result=self.role_assignment)
@@ -79,7 +96,9 @@ class FakeDB:
                 except Exception:
                     pass
 
-            if isinstance(obj, api.Project) and obj.is_active is None:
+            # Emulate the Project model's default in this fake database.
+            # create_project() leaves is_active to the model/database default.
+            if isinstance(obj, api.Project) and getattr(obj, "is_active", None) is None:
                 obj.is_active = True
 
     def commit(self):
@@ -128,7 +147,6 @@ def db_with_project(project_obj):
 
 # ---------------------------- validate_user_role ----------------------------
 
-
 def test_validate_user_role_success():
     user_id = uuid4()
     db = FakeDB(
@@ -165,7 +183,6 @@ def test_validate_user_role_user_missing_required_role():
 
 
 # ------------------------------- POST / --------------------------------
-
 
 def test_create_project_success(monkeypatch, admin, valid_payload):
     monkeypatch.setattr(api, "validate_user_role", lambda *args: None)
@@ -238,7 +255,6 @@ def test_create_project_database_error_rolls_back(monkeypatch, admin, valid_payl
 
 # -------------------------- PATCH /{id}/status --------------------------
 
-
 def test_update_project_status_success(admin, project):
     db = db_with_project(project)
 
@@ -275,25 +291,16 @@ def test_update_project_status_not_found(admin):
 
 # ------------------------------- GET /all -------------------------------
 
-
 def test_get_all_projects_success(admin):
     project_one = SimpleNamespace(
-        id=uuid4(),
-        name="Project One",
-        is_active=True,
-        reviewer_id=uuid4(),
-        approver_id=uuid4(),
-        release_manager_id=uuid4(),
-        created_at=None,
+        id=uuid4(), name="Project One", is_active=True,
+        reviewer_id=uuid4(), approver_id=uuid4(),
+        release_manager_id=uuid4(), created_at=None,
     )
     project_two = SimpleNamespace(
-        id=uuid4(),
-        name="Project Two",
-        is_active=False,
-        reviewer_id=uuid4(),
-        approver_id=uuid4(),
-        release_manager_id=uuid4(),
-        created_at=None,
+        id=uuid4(), name="Project Two", is_active=False,
+        reviewer_id=uuid4(), approver_id=uuid4(),
+        release_manager_id=uuid4(), created_at=None,
     )
     member_one = uuid4()
     member_two = uuid4()
@@ -321,12 +328,18 @@ def test_get_all_projects_empty(admin):
 
 # --------------------------- GET /{project_id} ---------------------------
 
-
 def test_get_project_details_success(admin, project):
-    developer_id = uuid4()
+    reviewer = SimpleNamespace(id=project.reviewer_id, name="Test Reviewer")
+    approver = SimpleNamespace(id=project.approver_id, name="Test Approver")
+    release_manager = SimpleNamespace(
+        id=project.release_manager_id, name="Test Release Manager"
+    )
+    developer = SimpleNamespace(id=uuid4(), name="Test Developer")
+
     db = FakeDB(
         first_by_model={api.Project: project},
-        member_rows=[(developer_id,)],
+        user_first_results=[reviewer, approver, release_manager],
+        all_by_model={api.User: [developer]},
     )
 
     result = api.get_project_details(
@@ -335,13 +348,26 @@ def test_get_project_details_success(admin, project):
         db=db,
     )
 
-    assert result.id == project.id
-    assert result.name == project.name
-    assert result.is_active is True
-    assert result.reviewer_id == project.reviewer_id
-    assert result.approver_id == project.approver_id
-    assert result.release_manager_id == project.release_manager_id
-    assert result.developer_ids == [developer_id]
+    # The updated endpoint returns a dictionary containing named team members,
+    # not a ProjectDetailsResponse object with reviewer_id/developer_ids.
+    assert result["id"] == str(project.id)
+    assert result["name"] == project.name
+    assert result["is_active"] is True
+    assert result["reviewer"] == {
+        "id": str(reviewer.id),
+        "name": reviewer.name,
+    }
+    assert result["approver"] == {
+        "id": str(approver.id),
+        "name": approver.name,
+    }
+    assert result["release_manager"] == {
+        "id": str(release_manager.id),
+        "name": release_manager.name,
+    }
+    assert result["developers"] == [
+        {"id": str(developer.id), "name": developer.name}
+    ]
 
 
 def test_get_project_details_not_found(admin):
@@ -359,7 +385,6 @@ def test_get_project_details_not_found(admin):
 
 
 # ------------------------------- PUT /{id} -------------------------------
-
 
 def test_update_project_success(monkeypatch, admin, project, valid_payload):
     monkeypatch.setattr(api, "validate_user_role", lambda *args: None)

@@ -56,7 +56,10 @@ class FakeDB:
         self.flushed = False
         self.refreshed = []
 
-    def query(self, model):
+    def query(self, *models):
+        # SQLAlchemy Session.query accepts one or more selected entities.
+        # The updated API uses query(ChangeRequest, Project.name, User.name)
+        # for joined result rows, so the fake must accept the same signature.
         return FakeQuery(self)
 
     def add(self, obj):
@@ -268,12 +271,18 @@ def test_get_pending_change_requests_empty(ids):
 def test_get_pending_change_requests_with_items(ids):
     project = make_project(ids)
     cr = make_change_request(ids, status="SUBMITTED")
-    db = FakeDB(all_=[[project], [cr]])
+    # The updated API selects ChangeRequest, project name and owner name.
+    joined_row = (cr, "ECRMS Project", "Developer One")
+    db = FakeDB(all_=[[project], [joined_row], []])
 
     result = api.get_pending_change_requests(SimpleNamespace(id=ids.user), db)
 
     assert result["total"] == 1
-    assert result["change_requests"][0]["status"] == "SUBMITTED"
+    item = result["change_requests"][0]
+    assert item["status"] == "SUBMITTED"
+    assert item["project_name"] == "ECRMS Project"
+    assert item["owner_name"] == "Developer One"
+    assert item["total_attachments"] == 0
 
 
 def test_get_change_request_details_success(ids):
@@ -426,12 +435,24 @@ def test_get_pending_approval_requests_empty(ids):
 
 def test_get_pending_approval_requests_with_items(ids):
     cr = make_change_request(ids, status="REVIEW_APPROVED")
-    db = FakeDB(all_=[[make_project(ids)], [cr]])
+    # The updated API returns joined rows and then queries the latest reviewer
+    # record and attachments for each change request.
+    joined_row = (cr, "ECRMS Project", "Developer One")
+    reviewer_row = (SimpleNamespace(id=uuid.uuid4()), "Reviewer One")
+    db = FakeDB(
+        all_=[[make_project(ids)], [joined_row], []],
+        first=[reviewer_row],
+    )
 
     result = api.get_pending_approval_requests(SimpleNamespace(id=ids.user), db)
 
     assert result["total"] == 1
-    assert result["change_requests"][0]["status"] == "REVIEW_APPROVED"
+    item = result["change_requests"][0]
+    assert item["status"] == "REVIEW_APPROVED"
+    assert item["project_name"] == "ECRMS Project"
+    assert item["owner_name"] == "Developer One"
+    assert item["reviewer_name"] == "Reviewer One"
+    assert item["total_attachments"] == 0
 
 
 def test_submit_approval_success(ids):
@@ -692,3 +713,331 @@ def test_change_request_create_rejects_zero_approvals(ids):
 def test_deployment_rollback_rejects_short_reason():
     with pytest.raises(Exception):
         DeploymentRollback(rollback_reason="No")
+
+
+# ---------------------------------------------------------------------------
+# Updated API helper functions and additional endpoint validation
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("content_type", "expected"),
+    [
+        ("image/png", "image"),
+        ("image/jpeg", "image"),
+        ("application/pdf", "image"),
+        ("application/postscript", "image"),
+        ("video/mp4", "video"),
+        ("audio/mpeg", "video"),
+        ("application/zip", "raw"),
+        ("text/plain", "raw"),
+        ("", "raw"),
+        (None, "raw"),
+    ],
+)
+def test_get_cloudinary_resource_type(content_type, expected):
+    assert api.get_cloudinary_resource_type(content_type) == expected
+
+
+def test_get_my_change_requests_empty(ids, developer):
+    result = api.get_my_change_requests(developer, FakeDB(all_=[[]]))
+    assert result == {"total": 0, "change_requests": []}
+
+
+def test_get_my_change_requests_includes_attachments(ids, developer, monkeypatch):
+    cr = make_change_request(ids)
+    attachment = SimpleNamespace(
+        id=uuid.uuid4(),
+        original_name="design.pdf",
+        stored_name="ecrms/design",
+        content_type="application/pdf",
+        file_size=1234,
+        purpose="DESIGN",
+        created_at=datetime.utcnow(),
+    )
+    monkeypatch.setattr(api, "build_attachment_file_url", lambda item: "https://files.test/design.pdf")
+    db = FakeDB(all_=[[cr], [attachment]])
+
+    result = api.get_my_change_requests(developer, db)
+
+    assert result["total"] == 1
+    item = result["change_requests"][0]
+    assert item["total_attachments"] == 1
+    assert item["attachments"][0]["original_name"] == "design.pdf"
+    assert item["attachments"][0]["resource_type"] == "image"
+    assert item["attachments"][0]["file_url"] == "https://files.test/design.pdf"
+
+
+def test_get_approved_change_requests_empty(ids):
+    result = api.get_approved_change_requests(
+        SimpleNamespace(id=ids.user), FakeDB(all_=[[]])
+    )
+    assert result == {"total": 0, "change_requests": []}
+
+
+def test_get_approved_change_requests_with_joined_row(ids, monkeypatch):
+    cr = make_change_request(ids, status="REVIEW_APPROVED")
+    joined_row = (cr, "ECRMS Project", "Developer One")
+    db = FakeDB(all_=[[make_project(ids)], [joined_row], []])
+    monkeypatch.setattr(api, "build_attachment_file_url", lambda item: "url")
+
+    result = api.get_approved_change_requests(SimpleNamespace(id=ids.user), db)
+
+    assert result["total"] == 1
+    item = result["change_requests"][0]
+    assert item["status"] == "REVIEW_APPROVED"
+    assert item["project_name"] == "ECRMS Project"
+    assert item["owner_name"] == "Developer One"
+
+
+def test_get_pending_approval_requests_reviewer_name_fallback(ids):
+    cr = make_change_request(ids, status="REVIEW_APPROVED")
+    joined_row = (cr, "ECRMS Project", "Developer One")
+    db = FakeDB(
+        all_=[[make_project(ids)], [joined_row], []],
+        first=[None],
+    )
+
+    result = api.get_pending_approval_requests(SimpleNamespace(id=ids.user), db)
+
+    assert result["change_requests"][0]["reviewer_name"] == "Reviewer name unavailable"
+
+
+def test_submit_change_request_inactive_project(ids, developer):
+    cr = make_change_request(ids, status="DRAFT")
+    db = FakeDB(first=[cr, None])
+
+    with pytest.raises(HTTPException) as exc:
+        api.submit_change_request(ids.cr, developer, db)
+
+    assert exc.value.status_code == 400
+
+
+def test_submit_change_request_allows_review_rejected(ids, developer):
+    cr = make_change_request(ids, status="REVIEW_REJECTED")
+    db = FakeDB(first=[cr, make_project(ids)])
+
+    result = api.submit_change_request(ids.cr, developer, db)
+
+    assert result["status"] == "SUBMITTED"
+    assert db.committed
+
+
+def test_submit_review_rejected_with_reason(ids):
+    cr = make_change_request(ids, status="SUBMITTED")
+    db = FakeDB(first=[cr, make_project(ids)])
+    payload = ReviewCreate(
+        type="SECURITY",
+        decision="REJECTED",
+        comment="Security controls need improvement",
+        secrets=False,
+        dependencies=False,
+        data_exposure=False,
+    )
+
+    result = api.submit_review(ids.cr, payload, SimpleNamespace(id=ids.user), db)
+
+    assert result["decision"] == "REJECTED"
+    assert result["status"] == "REVIEW_REJECTED"
+    assert db.committed
+
+
+def test_submit_review_wrong_reviewer(ids):
+    cr = make_change_request(ids, status="SUBMITTED")
+    db = FakeDB(first=[cr, None])
+    payload = ReviewCreate(type="SECURITY", decision="APPROVED")
+
+    with pytest.raises(HTTPException) as exc:
+        api.submit_review(ids.cr, payload, SimpleNamespace(id=ids.user), db)
+
+    assert exc.value.status_code == 403
+
+
+def test_edit_rejected_change_request_not_owner(ids, developer):
+    cr = make_change_request(ids, owner_id=ids.other_user, status="REVIEW_REJECTED")
+
+    with pytest.raises(HTTPException) as exc:
+        api.edit_rejected_change_request(ids.cr, update_payload(), developer, FakeDB(first=[cr]))
+
+    assert exc.value.status_code == 403
+
+
+def test_get_change_request_versions_not_owner(ids, developer):
+    cr = make_change_request(ids, owner_id=ids.other_user)
+
+    with pytest.raises(HTTPException) as exc:
+        api.get_change_request_versions(ids.cr, developer, FakeDB(first=[cr]))
+
+    assert exc.value.status_code == 403
+
+
+def test_submit_approval_rejected_with_reason(ids):
+    cr = make_change_request(ids, status="REVIEW_APPROVED")
+    db = FakeDB(first=[cr, make_project(ids)], counts=[0])
+    payload = ApprovalCreate(decision="REJECTED", comment="Risk is too high")
+
+    result = api.submit_approval(ids.cr, payload, SimpleNamespace(id=ids.user), db)
+
+    assert result["decision"] == "REJECTED"
+    assert result["approval_round"] == 1
+    assert result["status"] == "APPROVAL_REJECTED"
+    assert db.committed
+
+
+def test_submit_approval_wrong_project_assignment(ids):
+    cr = make_change_request(ids, status="REVIEW_APPROVED")
+    db = FakeDB(first=[cr, None])
+    payload = ApprovalCreate(decision="APPROVED", comment="Approved")
+
+    with pytest.raises(HTTPException) as exc:
+        api.submit_approval(ids.cr, payload, SimpleNamespace(id=ids.user), db)
+
+    assert exc.value.status_code == 403
+
+
+def test_schedule_deployment_inactive_or_unassigned_project(ids):
+    payload = DeploymentCreate(
+        change_request_id=ids.cr,
+        environment="STAGING",
+        start_at=datetime.utcnow() + timedelta(days=2),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        api.schedule_deployment(
+            ids.cr, payload, FakeDB(first=[None]), SimpleNamespace(id=ids.user)
+        )
+
+    assert exc.value.status_code == 404
+
+
+def test_schedule_deployment_start_time_in_past(ids):
+    project = make_project(ids)
+    cr = make_change_request(ids, status="APPROVED")
+    db = FakeDB(first=[project, cr])
+    payload = DeploymentCreate(
+        change_request_id=ids.cr,
+        environment="STAGING",
+        start_at=datetime.utcnow() - timedelta(minutes=1),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        api.schedule_deployment(ids.cr, payload, db, SimpleNamespace(id=ids.user))
+
+    assert exc.value.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "initial_status", "expected_status"),
+    [
+        ("start", "COMPLETED", 400),
+        ("complete", "SCHEDULED", 400),
+        ("rollback", "IN_PROGRESS", 400),
+        ("fail", "SCHEDULED", 400),
+    ],
+)
+def test_deployment_transition_rejects_invalid_status(
+    ids, endpoint, initial_status, expected_status
+):
+    deployment = make_deployment(ids, status=initial_status)
+    db = FakeDB(first=[deployment])
+    user = SimpleNamespace(id=ids.user)
+
+    with pytest.raises(HTTPException) as exc:
+        if endpoint == "start":
+            api.start_deployment(ids.deployment, db, user)
+        elif endpoint == "complete":
+            api.complete_deployment(ids.deployment, db, user)
+        elif endpoint == "rollback":
+            api.rollback_deployment(
+                ids.deployment,
+                DeploymentRollback(rollback_reason="Rollback required"),
+                db,
+                user,
+            )
+        else:
+            api.fail_deployment(
+                ids.deployment,
+                DeploymentFailure(failure_reason="Health check failed"),
+                db,
+                user,
+            )
+
+    assert exc.value.status_code == expected_status
+
+
+def test_get_deployments_project_not_assigned(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.get_deployments(
+            ids.cr, FakeDB(first=[None]), SimpleNamespace(id=ids.user)
+        )
+    assert exc.value.status_code == 404
+
+
+def test_start_deployment_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.start_deployment(
+            ids.deployment, FakeDB(first=[None]), SimpleNamespace(id=ids.user)
+        )
+    assert exc.value.status_code == 404
+
+
+def test_complete_deployment_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.complete_deployment(
+            ids.deployment, FakeDB(first=[None]), SimpleNamespace(id=ids.user)
+        )
+    assert exc.value.status_code == 404
+
+
+def test_rollback_deployment_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.rollback_deployment(
+            ids.deployment,
+            DeploymentRollback(rollback_reason="Rollback required"),
+            FakeDB(first=[None]),
+            SimpleNamespace(id=ids.user),
+        )
+    assert exc.value.status_code == 404
+
+
+def test_create_deployment_log_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.create_deployment_log(
+            ids.deployment,
+            DeploymentLogCreate(step="CHECK", message="Checked"),
+            FakeDB(first=[None]),
+            SimpleNamespace(id=ids.user),
+        )
+    assert exc.value.status_code == 404
+
+
+def test_get_deployment_logs_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.get_deployment_logs(
+            ids.deployment, FakeDB(first=[None]), SimpleNamespace(id=ids.user)
+        )
+    assert exc.value.status_code == 404
+
+
+def test_fail_deployment_not_found(ids):
+    with pytest.raises(HTTPException) as exc:
+        api.fail_deployment(
+            ids.deployment,
+            DeploymentFailure(failure_reason="Health check failed"),
+            FakeDB(first=[None]),
+            SimpleNamespace(id=ids.user),
+        )
+    assert exc.value.status_code == 404
+
+
+def test_get_approval_history_wrong_project(ids):
+    cr = make_change_request(ids)
+    with pytest.raises(HTTPException) as exc:
+        api.get_approval_history(
+            ids.cr, SimpleNamespace(id=ids.user), FakeDB(first=[cr, None])
+        )
+    assert exc.value.status_code == 403
+
+
+def test_get_audit_logs_empty(ids):
+    result = api.get_audit_logs(FakeDB(all_=[[]]), SimpleNamespace(id=ids.user))
+    assert result == {"total_logs": 0, "audit_logs": []}
