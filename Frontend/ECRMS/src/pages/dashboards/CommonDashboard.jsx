@@ -239,7 +239,7 @@ function CommonDashboard() {
 
                 <div className="common-summary-card">
                     <div className="common-summary-icon total">
-                        <span>PR</span>
+                        <i class="bi bi-archive-fill"></i>
                     </div>
 
                     <div>
@@ -250,7 +250,7 @@ function CommonDashboard() {
 
                 <div className="common-summary-card">
                     <div className="common-summary-icon active">
-                        <span>AC</span>
+                        <i class="bi bi-activity "></i>
                     </div>
 
                     <div>
@@ -261,7 +261,7 @@ function CommonDashboard() {
 
                 <div className="common-summary-card">
                     <div className="common-summary-icon inactive">
-                        <span>IN</span>
+                        <i class="bi bi-activity "></i>
                     </div>
 
                     <div>
@@ -273,7 +273,7 @@ function CommonDashboard() {
                 {isAdmin && (
                     <div className="common-summary-card">
                         <div className="common-summary-icon users">
-                            <span>US</span>
+                            <i class="bi bi-people"></i>
                         </div>
 
                         <div>
@@ -292,7 +292,7 @@ function CommonDashboard() {
                 {isReviewer && (
                     <div className="common-summary-card">
                         <div className="common-summary-icon reviews">
-                            <span>RV</span>
+                            <i class="bi bi-bucket"></i>
                         </div>
 
                         <div>
@@ -307,7 +307,7 @@ function CommonDashboard() {
                 {isApprover && (
                     <div className="common-summary-card">
                         <div className="common-summary-icon approvals">
-                            <span>AP</span>
+                            <i class="bi bi-bucket"></i>
                         </div>
 
                         <div>
@@ -322,7 +322,7 @@ function CommonDashboard() {
                 {isReleaseManager && (
                     <div className="common-summary-card">
                         <div className="common-summary-icon deployments">
-                            <span>DP</span>
+                            <i class="bi bi-bucket"></i>
                         </div>
 
                         <div>
