@@ -14,6 +14,9 @@ const api = axios.create({
 const refreshApi = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
     withCredentials: true,
+    headers: {
+        "Content-Type": "application/json",
+    }
 });
 
 // Pages that must never be force-redirected to /login
