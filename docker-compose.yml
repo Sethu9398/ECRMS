@@ -1,0 +1,43 @@
+
+services:
+
+  # React Frontend
+  frontend:
+    container_name: ecrms-frontend
+
+    build:
+      context: ./Frontend/ECRMS
+      dockerfile: Dockerfile
+
+    ports:
+      - "5173:5173"
+
+    env_file:
+      - ./Frontend/ECRMS/.env
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+  # FastAPI Backend
+  backend:
+    container_name: ecrms-backend
+
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      - ./Backend/.env
+
+    environment:
+      DB_SERVER: host.docker.internal
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    restart: unless-stopped
