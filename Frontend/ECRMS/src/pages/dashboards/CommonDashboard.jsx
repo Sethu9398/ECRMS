@@ -381,7 +381,7 @@ function CommonDashboard() {
                             >
                                 <div className="common-project-left">
                                     <div className="common-project-icon">
-                                        PR
+                                        <i class="bi bi-archive-fill"></i>
                                     </div>
 
                                     <div>
